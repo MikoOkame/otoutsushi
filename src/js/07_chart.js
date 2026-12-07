@@ -40,12 +40,16 @@ function groupNotes(notes){
   if (cur) groups.push(cur);
   return groups;
 }
-// 1羽ぶんの段取り：はじめに1小節の刻み、そのあと「呼び（鳥）→ 返し（メカバード）」を節の数だけ
+// 1羽ぶんの段取り：はじめに1小節の刻み、そのあと「呼び（鳥）→ 返し（メカバード）」を節の数だけ、最後に1小節の締め
 function buildStage(bird){
   const song = SONGS[bird.song], spb = 60/song.bpm, countIn = song.beats;
   const sections = [], groups = []; let b = countIn;
   song.phrases.forEach((str, pi)=>{
     const ph = parsePhrase(str, song);
+    // ハモりの声（音の数を節と合わせる）
+    const hn = song.harm && song.harm[pi] ? song.harm[pi].trim().split(/\s+/) : null;
+    if (hn && hn.length !== ph.notes.length) throw new Error('ハモりの音の数が節と合わない（第' + (pi + 1) + '節：' + hn.length + '／' + ph.notes.length + '）');
+    ph.notes.forEach((n, i)=>{ n.harm = hn ? noteNum(hn[i]) : null; });
     for (const role of ['call', 'resp']){
       sections.push({role, phrase:pi, b0:b, b1:b + ph.beats});
       for (const g of groupNotes(ph.notes)){
@@ -57,7 +61,59 @@ function buildStage(bird){
     }
   });
   const lo = Math.min(...groups.flatMap(g=>g.notes.map(n=>n.midi))), hi = Math.max(...groups.flatMap(g=>g.notes.map(n=>n.midi)));
-  return {song, spb, countIn, sections, groups, totalBeats:b, lo, hi, phrases:song.phrases.length};
+  const st = {song, spb, countIn, sections, groups, totalBeats:b, outroBeats:song.beats, lo, hi, phrases:song.phrases.length};
+  st.acc = accEvents(song, st);
+  return st;
+}
+
+/* ---- 伴奏（和音の記号 → 音符）。強さは ACC_STYLE の手書きの表から取る ---- */
+const CHORD_RE = /^([A-G][#b]?)(maj7|m7|m|7|dim)?(?:\/([A-G][#b]?))?$/;
+const PC = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+const pcOf = s=>(PC[s[0]] + (s[1] === '#' ? 1 : s[1] === 'b' ? -1 : 0) + 12)%12;
+const QUAL = {'':[0, 4, 7], m:[0, 3, 7], '7':[0, 4, 7, 10], maj7:[0, 4, 7, 11], m7:[0, 3, 7, 10], dim:[0, 3, 6]};
+function parseChord(sym){
+  const m = CHORD_RE.exec(sym); if (!m) throw new Error('和音が読めない：' + sym);
+  const root = pcOf(m[1]), iv = QUAL[m[2] || ''];
+  return {sym, root, pcs:iv.map(i=>(root + i)%12), bass:m[3] ? pcOf(m[3]) : root, seventh:iv.length > 3};
+}
+const inRange = (pc, lo)=>lo + ((pc - lo)%12 + 12)%12;          // lo 以上で、いちばん低いその音
+const VOICING = {alberti:{bass:41, upper:58}, waltz:{bass:41, upper:55}, oompah:{bass:40, upper:54}};
+function upperOf(ch, lo){ const pcs = ch.seventh ? ch.pcs.filter(p=>p !== ch.root) : ch.pcs; return pcs.map(p=>inRange(p, lo)).sort((a, b)=>a - b); }
+// 「C . | F C」→ 小節ごとの和音の並び
+function chordBars(str, slots){
+  let prev = null;
+  return str.split('|').map(bar=>{
+    const xs = bar.trim().split(/\s+/).filter(Boolean);
+    if (xs.length !== slots) throw new Error('伴奏の和音の数が合わない：' + bar);
+    return xs.map(x=>{ if (x !== '.') prev = parseChord(x); if (!prev) throw new Error('最初の和音が「.」になっている'); return prev; });
+  });
+}
+function accEvents(song, st){
+  const A = song.acc; if (!A) return [];
+  const S = ACC_STYLE[A.style], V = VOICING[A.style], beats = song.beats, grid = S.grid, steps = Math.round(beats/grid), slotLen = beats/A.slots, ev = [];
+  const add = (b, dur, midi, vel, inst)=>{ if (vel > 0) ev.push({b, dur, midi, vel, inst}); };
+  for (const sec of st.sections){
+    const bars = chordBars(A.chords[sec.phrase], A.slots);
+    const nb = Math.round((sec.b1 - sec.b0)/beats);
+    if (bars.length !== nb) throw new Error('伴奏の小節の数が節と合わない（第' + (sec.phrase + 1) + '節）');
+    bars.forEach((slots, bi)=>{
+      const b0 = sec.b0 + bi*beats, P = S.head && bi === 0 ? S.head : S;
+      for (let k = 0; k < steps; k++){
+        const b = b0 + k*grid, ch = slots[Math.min(slots.length - 1, Math.floor(k*grid/slotLen + 1e-9))];
+        if (P.bass && P.bass[k]) add(b, P.bass[k][1], inRange(ch.bass, V.bass), P.bass[k][0], A.inst.bass);
+        if (P.chord && P.chord[k]) for (const m of upperOf(ch, V.upper)) add(b, P.chord[k][1], m, P.chord[k][0], A.inst.chord);
+        if (S.arp){ const up = upperOf(ch, V.upper); add(b, S.arp.len, up[S.arp.order[k%S.arp.order.length]%up.length], S.arp.vel[k], A.inst.chord); }
+        if (S.perc && A.inst.perc && P === S) add(b, 0.1, 0, S.perc.vel[k], A.inst.perc);
+      }
+    });
+    // パンフルートの合いの手：節の最後の8分から、次の小節の頭へ
+    if (A.fills && A.fills.includes(sec.phrase)) for (const [o, d, m, v] of PANPIPE) add(sec.b1 - 0.5 + o, d, m, v, A.inst.fill);
+  }
+  // 締め：主和音を1小節
+  const end = parseChord(A.end), bE = st.totalBeats;
+  add(bE, beats*0.9, inRange(end.bass, V.bass), 60, A.inst.bass);
+  for (const m of upperOf(end, V.upper)) add(bE, beats*0.9, m, 46, A.inst.chord);
+  return ev.sort((a, b)=>a.b - b.b);
 }
 
 /* ---- 判定 ---- */

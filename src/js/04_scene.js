@@ -137,6 +137,26 @@ const leafMats = [0x6f9a55, 0x87ae62, 0x5b8a4c, 0x9cbc6d].map(c=>new THREE.MeshL
     m.rotation.set(r()*0.8 - 0.4, r()*Math.PI*2, (r() - 0.3)*1.2); branch.add(m);
   } }
 
+/* ---- 落ち葉（ゆっくり舞い落ちる。不透明な葉の形。種を決めた乱数） ---- */
+const leaves = (()=>{
+  const r = mulberry(53), list = [];
+  const reset = (L, first)=>{ L.x = (r()*2 - 1)*2.3; L.y = first ? r()*2.6 - 0.8 : 2.3 + r()*0.5; L.z = -0.5 - r()*2.4; L.vy = 0.11 + r()*0.09; L.wait = first ? r()*4 : 3 + r()*10; };
+  for (let i = 0; i < 6; i++){
+    const m = new THREE.Mesh(leafGeo, leafMats[i%4]); m.scale.setScalar(0.065 + r()*0.03); m.visible = false; scene.add(m);
+    const L = {m, ph:r()*6.28, sp:0.55 + r()*0.7, spin:(r() - 0.5)*2.2}; reset(L, true); list.push(L);
+  }
+  return {update(dt, t){
+    for (const L of list){
+      if (L.wait > 0){ L.wait -= dt; L.m.visible = false; continue; }
+      L.m.visible = true; L.y -= L.vy*dt;
+      const sw = Math.sin(t*L.sp + L.ph);
+      L.m.position.set(L.x + sw*0.32, L.y + Math.abs(sw)*0.04, L.z);
+      L.m.rotation.set(sw*0.9, t*L.spin + L.ph, Math.cos(t*L.sp*1.3 + L.ph)*0.7);
+      if (L.y < -1.7) reset(L, false);
+    }
+  }};
+})();
+
 /* ---- 光の粒 ---- */
 const motes = (()=>{
   const n = 36, r = mulberry(17), pos = new Float32Array(n*3), seeds = [];
@@ -149,12 +169,16 @@ const motes = (()=>{
 })();
 
 /* ---- カメラ：画面の上の帯（band）に、世界の範囲（中心 cx,cy、半幅 hw、半高 hv）を収める ---- */
-const view = {cx:0, cy:0.2, hw:1.35, hv:0.55, band:1, at:0.5, D:7};
+// sway：カメラがゆっくり漂う大きさ（タイトルは大きく、鳴き交わしの間はほとんど動かさない）
+const view = {cx:0, cy:0.2, hw:1.35, hv:0.55, band:1, at:0.5, D:7, sway:0.04};
 const viewGoal = {...view};
 function setView(v, instant){ Object.assign(viewGoal, v); if (instant) Object.assign(view, viewGoal); }
 let VW = 1, VH = 1;
-function applyView(dt){
+let viewT = 0;
+function applyView(dt, t){
   for (const k of ['cx', 'cy', 'hw', 'hv', 'band', 'at']) view[k] = dt == null ? viewGoal[k] : damp(view[k], viewGoal[k], 4, dt);
+  view.sway = dt == null ? viewGoal.sway : damp(view.sway, viewGoal.sway, 1.2, dt);
+  if (t != null) viewT = t;
   const W = VW, H = VH, Hb = H*view.band;
   const s = Math.min(W/(2*view.hw), Hb/(2*view.hv), 0.6*Math.min(W, H));   // 1 単位あたりの画素（大きい画面で鳥が大きくなりすぎないように）
   const c = clamp(Hb*view.at/H, 0.05, 0.95);               // 帯の中で、中心を置く高さ（画面の上からの割合）
@@ -162,7 +186,10 @@ function applyView(dt){
   const halfTanFull = (H/2)/(s*view.D)*k;
   camera.fov = 2*Math.atan(halfTanFull)*180/Math.PI; camera.aspect = W/fullH;
   camera.setViewOffset(W, fullH, 0, offY, W, H); camera.updateProjectionMatrix();
-  camera.position.set(view.cx, view.cy + 0.25, view.D); camera.lookAt(view.cx, view.cy + 0.25 - 0.03*view.D, 0);
+  // ゆっくり漂う（カメラが動く量より、見る先が動く量を小さくして、手前の枝と奥の空をずらして見せる）
+  const T = viewT, A = view.sway;
+  const sx = (Math.sin(T*0.13) + 0.5*Math.sin(T*0.31 + 1.7))*A, sy = (Math.sin(T*0.097 + 0.6) + 0.4*Math.sin(T*0.23))*A*0.45, sz = Math.sin(T*0.071 + 2.1)*A*2;
+  camera.position.set(view.cx + sx, view.cy + 0.25 + sy, view.D + sz); camera.lookAt(view.cx + sx*0.35, view.cy + 0.25 - 0.03*view.D + sy*0.35, 0);
 }
 function resize(){
   VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH, false); applyView();

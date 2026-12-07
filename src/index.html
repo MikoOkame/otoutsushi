@@ -17,6 +17,7 @@
   ・元は otoutsushi/src/。このファイルは node otoutsushi/tools/build.mjs で作る。手で直さない。
   ・音は Web Audio でその場で合成する（ボタンで起動、先読み予約、世代番号、発音ごとに切断）。
   ・曲のデータは手書き（音名・長さ・印・強さ）。乱数でずらすことはしていない。
+  ・BGM は「検収」（返信不要の曲。henshin-fuyou/midi/01_kenshu.mid をビルドのときに読み込んだもの）。楽器の合成は返信不要の音源を写した。
 -->
 <style>
 :root{
@@ -182,6 +183,105 @@ details.log summary::-webkit-details-marker{display:none}
 #fade{position:absolute;inset:0;background:#1b2a27;opacity:1;pointer-events:none;transition:opacity .6s}
 #fade.clear{opacity:0}
 #loading{position:absolute;inset:0;display:grid;place-items:center;font:500 13px/1.8 var(--mincho);letter-spacing:.3em;color:var(--dim);text-align:center;transition:opacity .5s}
+/* ---- 動きと手ざわり ---- */
+.pill,.chip,.bird,.ptab,.shape,.jack{position:relative;overflow:hidden}
+.rip{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,248,225,.32);transform:translate(-50%,-50%) scale(0);animation:rip .55s ease-out forwards}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.pill.main:not(:disabled){animation:ctaGlow 2.6s ease-in-out infinite}
+@keyframes ctaGlow{50%{box-shadow:0 4px 28px rgba(236,201,122,.5)}}
+.screen.on .dock{animation:dockIn .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes dockIn{from{transform:translateY(26px);opacity:0}}
+/* タイトル：字が一つずつ降りてくる。ロゴは BGM の拍で少しふくらむ */
+#logoMain{transform:scale(var(--pulse,1));transform-origin:50% 0}
+#title.on #logoMain span{animation:logoIn 1s cubic-bezier(.2,.7,.2,1) both}
+#title.on #logoMain span:nth-child(2){animation-delay:.14s}
+#title.on #logoMain span:nth-child(3){animation-delay:.28s}
+@keyframes logoIn{from{opacity:0;transform:translateY(-22px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+#title.on #logoSub span{animation:fadeUp .5s ease-out both;animation-delay:calc(.55s + var(--i)*.045s)}
+#title.on #lead > div{animation:fadeUp 1s ease-out both}
+#title.on #lead > div:nth-child(1){animation-delay:.9s}
+#title.on #lead > div:nth-child(2){animation-delay:1.15s}
+#title.on #tbtns > *{animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) both}
+#title.on #tbtns > :nth-child(1){animation-delay:1.1s}
+#title.on #tbtns > :nth-child(2){animation-delay:1.22s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}}
+#title.on #tbtns > .pill.main{animation:fadeUp .6s 1.1s cubic-bezier(.2,.7,.2,1) both,ctaGlow 2.6s 1.8s ease-in-out infinite}
+.row.opts{gap:6px;flex-wrap:nowrap}
+.row.opts .pill.sm{padding:8px 11px;font-size:12px;letter-spacing:.06em;text-indent:.06em}
+.pill.off{opacity:.5}
+/* 森の鳥の札 */
+.bird{animation:cardIn .5s cubic-bezier(.2,.7,.2,1) both}
+.bird::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--c,transparent)}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px)}}
+/* 工房：部品の札 */
+.tabwrap{position:relative;margin:0 0 9px}
+#partTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ptab{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px;border-radius:12px;border:1px solid var(--line);background:rgba(246,240,228,.05);
+  font:700 12.5px/1.2 var(--goth);letter-spacing:.06em;color:var(--dim);transition:transform .12s,background .2s,border-color .2s,color .2s,box-shadow .2s}
+.ptab svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ptab .lamp{width:7px;height:7px;border-radius:50%;background:#3a443f;flex:none;box-shadow:0 0 0 1.5px rgba(14,21,19,.6)}
+.ptab:active{transform:scale(.95)}
+.ptab.on{color:#2c2a1c;background:linear-gradient(180deg,#f6dc9c,#e3bb69);border-color:transparent;box-shadow:0 3px 16px rgba(236,201,122,.3)}
+.ptab.lock{opacity:.42}
+#coach{position:absolute;left:50%;bottom:calc(100% + 11px);transform:translateX(-50%);width:max-content;max-width:94%;padding:9px 14px;border-radius:12px;background:#f6dc9c;color:#2c2a1c;
+  font:700 12px/1.5 var(--goth);text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
+#coach::after{content:"";position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-top-color:#f6dc9c;border-bottom:0}
+#coach small{display:block;font-weight:500;font-size:10.5px;opacity:.78}
+#coach.on{opacity:1;animation:coachBob 1.3s ease-in-out infinite}
+@keyframes coachBob{50%{transform:translate(-50%,-4px)}}
+#cut .hot{fill:none;stroke:#ecc97a;stroke-width:1.4;transform-box:fill-box;transform-origin:center;animation:hot 1.9s ease-out infinite;pointer-events:none}
+#cut .sel .hot{display:none}
+@keyframes hot{0%{transform:scale(.72);opacity:.9}70%{opacity:0}100%{transform:scale(1.5);opacity:0}}
+#cut .part:not(.lock):not(.sel) .lbl{text-decoration:underline;text-underline-offset:2px}
+#cutSel{animation:march 1s linear infinite}
+@keyframes march{to{stroke-dashoffset:-14}}
+#partPane .pane{animation:paneIn .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes paneIn{from{opacity:0;transform:translateY(8px)}}
+/* 鳴き交わし */
+#playHit{position:absolute;inset:0;touch-action:none}
+#play .dock{touch-action:none}
+#hud{display:flex;align-items:center;gap:12px;padding:0 14px 8px;font:500 11.5px/1 var(--goth);color:var(--dim);white-space:nowrap}
+#hudPhrase b{color:var(--ink);font-size:14px}
+#gauge{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+#gaugeBar{flex:1;height:8px;border-radius:5px;background:#0b1210;border:1px solid var(--line);overflow:hidden;min-width:40px}
+#gaugeFill{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--g,0));background:linear-gradient(90deg,#7fae73,#ecc97a);transition:transform .14s}
+#gaugeLabel{font:700 11px/1 var(--goth);color:var(--dim)}
+#gauge.armed #gaugeFill{background:linear-gradient(90deg,#ecc97a,#fff3cf);animation:gaugeGlow .7s ease-in-out infinite alternate}
+#gauge.armed #gaugeLabel,#gauge.harm #gaugeLabel{color:var(--gold)}
+#gauge.harm #gaugeFill{background:linear-gradient(90deg,#ecc97a,#fff3cf)}
+@keyframes gaugeGlow{to{filter:brightness(1.35)}}
+#hudComboWrap{min-width:4.6em;text-align:right;opacity:0;transition:opacity .2s}
+#hudComboWrap.on{opacity:1}
+#hudCombo{display:inline-block;font:800 20px/1 var(--goth);color:var(--gold);margin-right:3px;transform-origin:70% 60%}
+#banner{position:absolute;left:50%;top:48px;transform:translateX(-50%);padding:8px 16px;border-radius:14px;background:rgba(14,22,20,.93);border:1px solid rgba(236,201,122,.6);
+  text-align:center;opacity:0;pointer-events:none;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35);z-index:2}
+#banner b{display:block;font:800 15px/1.35 var(--mincho);letter-spacing:.12em;color:var(--gold)}
+#banner span{display:block;font:500 10.5px/1.5 var(--goth);color:var(--dim)}
+#banner.k-memory{border-color:#a9c4ee} #banner.k-memory b{color:#a9c4ee}
+#banner.k-cut{border-color:rgba(229,138,116,.6)} #banner.k-cut b{color:var(--bad)}
+#stamp{position:absolute;left:50%;top:calc(var(--band)*.5);transform:translate(-50%,-50%);font:800 30px/1 var(--mincho);letter-spacing:.14em;text-indent:.14em;padding:9px 16px;
+  border:3px solid currentColor;border-radius:12px;color:var(--gold);opacity:0;pointer-events:none;text-shadow:0 2px 12px rgba(10,20,18,.55);background:rgba(16,24,22,.38);white-space:nowrap}
+#stamp.k-joy{color:#ffd76a} #stamp.k-nod{color:var(--ok)} #stamp.k-tilt{color:var(--warn)} #stamp.k-startle{color:var(--bad)}
+#ripples{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#ripples i{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(236,201,122,.85);animation:tapRing .6s ease-out forwards}
+@keyframes tapRing{from{transform:scale(.18);opacity:1}to{transform:scale(1);opacity:0}}
+#pad b{display:block;font:700 15px/1.6 var(--mincho);letter-spacing:.3em;text-indent:.3em;color:var(--ink)}
+#pad.down{transform:scale(.985)}
+#playScore b{display:block;font:800 19px/1.1 var(--goth);letter-spacing:.02em}
+/* 結果 */
+.stars i{display:inline-block;font-style:normal;color:var(--faint);animation:starPop .55s cubic-bezier(.2,1.6,.4,1) both}
+.stars i.on{color:var(--gold);text-shadow:0 0 14px rgba(236,201,122,.65)}
+@keyframes starPop{from{opacity:0;transform:scale(0) rotate(-50deg)}}
+.scoreline{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:2px 0 6px}
+.scoreline span{font:600 11px/1 var(--goth);color:var(--dim);letter-spacing:.1em}
+#resScore{font:800 26px/1 var(--goth);letter-spacing:.02em}
+.badges{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+.badge{display:inline-block;padding:4px 10px;border-radius:12px;border:1px solid var(--line);font:600 11px/1.3 var(--goth);color:var(--dim)}
+.badge b{color:var(--ink)}
+.badge.fc{background:linear-gradient(90deg,#f6dc9c,#e3bb69);color:#2c2a1c;border-color:transparent;font-weight:800;letter-spacing:.08em;animation:fcIn .7s 1.3s cubic-bezier(.2,1.5,.4,1) both}
+.badge.nb{border-color:var(--ok);color:var(--ok);animation:fcIn .6s 1.5s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes fcIn{from{opacity:0;transform:scale(.4)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 @media (max-height:760px){
   #cut{max-height:128px} .pane{padding:8px 8px 10px} #shopHint{margin:6px 0 8px} .shapes{margin-top:7px} .simrow{margin-bottom:5px}
 }
@@ -208,9 +308,10 @@ details.log summary::-webkit-details-marker{display:none}
     <div class="dock"><div class="inner">
       <h2>森の鳥</h2>
       <div id="birdList"></div>
-      <div class="row">
+      <div class="row opts">
         <button class="pill sm" id="btnForestTitle">タイトルへ</button>
         <button class="pill sm" id="btnSound">音　入</button>
+        <button class="pill sm" id="btnBgm">BGM　入</button>
         <button class="pill sm" id="btnTick">刻み　入</button>
       </div>
       <div class="tiny">声を写し、節を返せた鳥は、群れに加わる。</div>
@@ -235,6 +336,7 @@ details.log summary::-webkit-details-marker{display:none}
       <div class="simrow"><div class="simlabel">似ている度</div><div class="simbar"><i id="simFill"></i><u></u></div><b id="simPct">？</b></div>
       <div class="row"><button class="chip t" id="btnHearT">▶ お手本</button><button class="chip" id="btnHearM">▶ 自分の声</button></div>
       <svg id="cut" viewBox="0 0 360 160" aria-label="メカバードの断面"></svg>
+      <div class="tabwrap"><div id="partTabs"></div><div id="coach">部品をえらぶと、下の板で声を調整できる<small>断面図の部品をたたいてもいい</small></div></div>
       <div id="partPane"></div>
       <p id="shopHint"></p>
       <div class="row"><button class="pill main" id="btnToPlay" disabled>鳴き交わしへ</button></div>
@@ -242,9 +344,17 @@ details.log summary::-webkit-details-marker{display:none}
   </div>
 
   <div id="play" class="screen">
+    <div id="playHit"></div>
     <div class="topbar"><button class="ib" id="btnPlayStop" aria-label="やめる"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg></button>
       <div class="who"><b id="playName"></b><span id="playSong"></span></div><div id="playScore"></div></div>
-    <div class="dock"><canvas id="lane"></canvas><div id="pad"><div>ここを押すと鳴く<small>離すと止まる　二本の指で交互に押してもいい</small></div></div></div>
+    <div id="stamp" class="passive"></div>
+    <div class="dock">
+      <div id="hud"><div id="hudPhrase"></div><div id="gauge"><div id="gaugeBar"><i id="gaugeFill"></i></div><span id="gaugeLabel">ハモり</span></div><div id="hudComboWrap"><b id="hudCombo"></b>コンボ</div></div>
+      <canvas id="lane"></canvas>
+      <div id="banner"></div>
+      <div id="pad"><div><b>押して鳴く</b><small>離すと止まる　画面のどこを押してもいい<br>二本の指で交互に押してもいい</small></div></div>
+    </div>
+    <div id="ripples" class="passive"></div>
   </div>
 
   <div id="result" class="screen">
@@ -252,6 +362,8 @@ details.log summary::-webkit-details-marker{display:none}
       <div class="panelT" id="resTitle"></div>
       <div class="big" id="resPct"></div>
       <div class="stars" id="resStars"></div>
+      <div class="scoreline"><span>点</span><b id="resScore"></b></div>
+      <div class="badges" id="resBadges"></div>
       <div class="counts" id="resCounts"></div>
       <p id="resText"></p>
       <details class="log" id="resLog"><summary>メカバードの記録を見る</summary><div class="evlwrap" id="resTable"></div></details>
@@ -264,7 +376,8 @@ details.log summary::-webkit-details-marker{display:none}
       <div class="panelT">あそびかた</div>
       <ul id="how">
         <li>森の鳥の声を聞いて、メカバードの体の部品を調整し、同じ声を作る。「似ている度」が 80% をこえると、鳴き交わしに進める。</li>
-        <li>鳴き交わしでは、鳥が歌った節を、同じ節で返す。音の高さはメカバードが合わせる。押す時と離す時を合わせる。</li>
+        <li>鳴き交わしでは、鳥が歌った節を、同じ節で返す。音の高さはメカバードが合わせる。押す時と離す時を合わせる。画面のどこを押してもいい。</li>
+        <li>合うほどゲージがたまる。満ちると、次の節で森の鳥が返しに声を重ねる（ハモり。点が2倍）。二羽目からは、最後の節を譜面なしで返す（そらで）。</li>
         <li>点の付いた音は半分で離す。何も付いていない音は、次の音の少し手前で離す。横線の音と、弧でつながった音は、最後まで押し続ける。</li>
         <li>七割合えば、その鳥は群れに加わる。</li>
       </ul>
@@ -282,6 +395,7 @@ details.log summary::-webkit-details-marker{display:none}
 </script>
 <script>{{vendor:three-bundle.js}}
 </script>
+<script>const KENSHU = {{midi:henshin-fuyou/midi/01_kenshu.mid}};</script>
 <script>const ASSETS = {"glb":"{{embed:bird/MyBird_v1.1_notex.glb}}","tex":{"10_hoshi":"{{embed:bird/tex_bird_10_hoshi.jpg}}","04_kuroha":"{{embed:bird/tex_bird_04_kuroha.jpg}}","08_ame":"{{embed:bird/tex_bird_08_ame.jpg}}","mecha":"{{embed:bird/tex_bird_mecha.jpg}}"}};</script>
 <script>OtoUtsushi();</script>
 </body>

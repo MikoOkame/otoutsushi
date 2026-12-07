@@ -7,8 +7,10 @@ const save = (()=>{
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
   s = s && typeof s === 'object' ? s : {};
   s.voices = s.voices || {}; s.best = s.best || {}; s.joined = s.joined || {}; s.heard = s.heard || {}; s.matched = s.matched || {};
+  s.bestScore = s.bestScore || {}; s.bestCombo = s.bestCombo || {};
   if (s.sound === undefined) s.sound = true;
   if (s.tick === undefined) s.tick = true;
+  if (s.bgm === undefined) s.bgm = true;
   return s;
 })();
 function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }

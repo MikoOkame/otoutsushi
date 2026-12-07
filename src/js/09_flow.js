@@ -44,33 +44,35 @@ function settle(cur, onArrive){
 /* ---- タイトル ---- */
 function goTitle(){
   if (Play.on) stopPlay(); Sound.stopAll();
-  show('title'); setBand(1);
-  setView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12});
+  show('title'); setBand(1); Music.scene('title');
+  setView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12, sway:0.1});
   settle(null);
 }
 
 /* ---- 森（鳥をえらぶ） ---- */
-const SHORT = {twinkle:'フランス民謡', cuckoo:'サン＝サーンスのカッコウの声より', torisashi:'仮の節（モーツァルト《魔笛》に差し替える予定）'};
+const SHORT = {twinkle:'フランス民謡', cuckoo:'サン＝サーンスのカッコウの声より', torisashi:'モーツァルト《魔笛》より'};
 function renderForest(){
   const list = $('birdList'); list.innerHTML = '';
   BIRDS.forEach((b, i)=>{
     const open = isOpen(i), song = SONGS[b.song], best = save.best[b.id] || 0, joined = !!save.joined[b.id];
     const st = joined ? '仲間<br>' + stars(best) : save.matched[b.id] ? '声○' : '';
     const btn = el('button', 'bird');
-    btn.disabled = !open;
+    btn.disabled = !open; btn.style.animationDelay = (0.06 + i*0.07) + 's'; if (open) btn.style.setProperty('--c', b.color);
     btn.innerHTML = `<div class="dot" style="background:${open ? b.color : '#55605a'}">${open ? b.name[0] : '？'}</div>
       <div class="txt"><div class="nm">${open ? b.name : '？？？'}</div><div class="sg">${open ? song.title + '　' + SHORT[b.song] : '前の鳥が群れに入ると、会える'}</div></div><div class="st">${st}</div>`;
     btn.addEventListener('click', ()=>{ Sound.sfx.tap(); goMeet(b); });
     list.appendChild(btn);
   });
   $('btnSound').textContent = '音　' + (save.sound ? '入' : '切');
+  $('btnBgm').textContent = 'BGM　' + (save.bgm ? '入' : '切');
+  $('btnSound').classList.toggle('off', !save.sound); $('btnBgm').classList.toggle('off', !save.bgm); $('btnTick').classList.toggle('off', !save.tick);
   $('btnTick').textContent = '刻み　' + (save.tick ? '入' : '切');
 }
 const stars = r=>r >= 0.9 ? '★★★' : r >= 0.8 ? '★★☆' : r >= 0.7 ? '★☆☆' : '☆☆☆';
 function goForest(){
   if (Play.on) stopPlay(); Sound.stopAll();
-  renderForest(); show('forest');
-  fitToDock('forest', {at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1});
+  renderForest(); show('forest'); Music.scene('forest');
+  fitToDock('forest', {at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.06});
   settle(null);
 }
 
@@ -81,8 +83,8 @@ function goMeet(b){
   const song = SONGS[b.song], my = ++meetGen;
   $('meetName').textContent = b.name; $('meetSong').textContent = song.title + '　／　' + SHORT[b.song];
   $('meetText').textContent = b.meet; $('meetNote').textContent = song.note;
-  show('meet'); setBand(0.7);
-  setView({band:0.7, at:0.58, hw:0.85, hv:0.34, cx:0, cy:0.16});
+  show('meet'); setBand(0.7); Music.scene('meet');
+  setView({band:0.7, at:0.58, hw:0.85, hv:0.34, cx:0, cy:0.16, sway:0.04});
   $('btnMeetGo').disabled = true; $('btnMeetListen').disabled = true;
   settle(b, ()=>{ if (my !== meetGen || screen !== 'meet') return; setTimeout(()=>{ if (my !== meetGen || screen !== 'meet') return; listenMeet(); }, 350); });
 }
@@ -103,10 +105,10 @@ function goShop(){
   $('shopWho').textContent = b.name + 'の声を写す';
   $('shopHint').textContent = b.hint;
   const band = innerHeight < 760 ? 0.21 : 0.27;   // 背の低い画面では、工房の台を広く取る
-  show('shop'); setBand(band);
-  setView({band, at:0.62, hw:0.9, hv:0.3, cx:0, cy:0.14});
+  show('shop'); setBand(band); Music.scene('shop');
+  setView({band, at:0.62, hw:0.9, hv:0.3, cx:0, cy:0.14, sway:0.025});
   settle(b);
-  requestAnimationFrame(()=>{ buildCut(); selectPart(Shop.sel); refreshSim(); });
+  requestAnimationFrame(()=>{ buildCut(); buildTabs(); selectPart(Shop.sel, true); refreshSim(); coachShop(); });
 }
 function hearTarget(){ Shop.heard = true; save.heard[Shop.bird.id] = true; persist(); refreshPane(); refreshSim(); playCall('bird', Shop.bird.voice, Shop.bird); }
 function hearMine(){ playCall('mecha', Shop.voice, Shop.bird); }
@@ -116,26 +118,38 @@ function goPlay(){
   const b = stage.cur; if (!b) return goForest();
   hearGen++;
   $('playName').textContent = b.name + 'と鳴き交わす'; $('playSong').textContent = SONGS[b.song].title;
-  show('play'); setBand(0.33);
-  setView({band:0.33, at:0.6, hw:0.9, hv:0.32, cx:0, cy:0.14});
+  show('play'); setBand(0.33); Music.scene('play');
+  setView({band:0.33, at:0.6, hw:0.9, hv:0.32, cx:0, cy:0.14, sway:0.008});
   requestAnimationFrame(()=>startPlay(b));
   if (!save.best[b.id]) setTimeout(()=>{ if (screen === 'play') toast(b === BIRDS[0] ? '棒が線に来たら押し、棒の終わりで離す' : '印のちがいで、離す時がかわる', 3200); }, 400);
 }
 function finishPlay(){
-  const b = Play.bird, sc = scoreNow(); Play.on = false; $('pad').classList.remove('down');
+  const b = Play.bird, sc = scoreNow(); Play.on = false; Play.down.clear(); padState();
   const pass = sc.rate >= 0.7 - 1e-9;
+  const prev = save.bestScore[b.id] || 0;
+  const ex = {score:Play.score, maxCombo:Play.maxCombo, full:sc.counts.miss === 0 && sc.max > 0, best:prev > 0 && Play.score > prev};
   save.best[b.id] = Math.max(save.best[b.id] || 0, sc.rate);
+  save.bestScore[b.id] = Math.max(save.bestScore[b.id] || 0, Play.score);
+  save.bestCombo[b.id] = Math.max(save.bestCombo[b.id] || 0, Play.maxCombo);
   const first = pass && !save.joined[b.id];
   if (pass) save.joined[b.id] = true;
   persist();
-  goResult(b, sc, pass, first);
+  goResult(b, sc, pass, first, ex);
 }
 
 /* ---- 結果 ---- */
-function goResult(b, sc, pass, first){
+// 数を 0 から数え上げる
+function countUp(e, to, ms, fmt){
+  const t0 = performance.now(), my = (e._cu = (e._cu || 0) + 1);
+  const step = ()=>{ if (e._cu !== my) return; const u = Math.min(1, (performance.now() - t0)/ms); e.textContent = fmt(Math.round(to*easeOut(u))); if (u < 1) requestAnimationFrame(step); };
+  e.textContent = fmt(0); requestAnimationFrame(step);
+}
+function goResult(b, sc, pass, first, ex){
   $('resTitle').textContent = b.name + 'との鳴き交わし';
-  $('resPct').textContent = pct(sc.rate) + '%';
-  $('resStars').textContent = stars(sc.rate);
+  countUp($('resPct'), pct(sc.rate), 900, v=>v + '%');
+  countUp($('resScore'), ex.score, 1200, v=>v.toLocaleString('ja-JP'));
+  $('resStars').innerHTML = [...stars(sc.rate)].map((c, i)=>`<i class="${c === '★' ? 'on' : ''}" style="animation-delay:${(0.55 + i*0.16).toFixed(2)}s">${c}</i>`).join('');
+  $('resBadges').innerHTML = `<span class="badge">最大コンボ <b>${ex.maxCombo}</b></span>` + (ex.full ? '<span class="badge fc">FULL COMBO</span>' : '') + (ex.best ? '<span class="badge nb">点の新記録</span>' : '');
   $('resCounts').innerHTML = ['perfect', 'good', 'ok', 'miss'].map(k=>`<div>${GRADE_LABEL[k]}<b>${sc.counts[k]}</b></div>`).join('');
   const n = BIRDS.filter(x=>save.joined[x.id]).length;
   $('resText').textContent = pass ? (first ? b.joined + '\n群れ：' + n + '羽' : '息の合った鳴き交わしだった。') : 'あと少し。七割合えば、' + b.name + 'は群れに加わる。';
@@ -145,10 +159,10 @@ function goResult(b, sc, pass, first){
   const add = (label, cls, fn)=>{ const x = el('button', 'pill ' + cls, label); x.addEventListener('click', ()=>{ Sound.sfx.tap(); fn(); }); btns.appendChild(x); };
   if (pass){ add('森へ', 'main', goForest); add('もう一度', 'sm', goPlay); }
   else { add('もう一度', 'main', goPlay); add('工房へ', 'sm', goShop); add('森へ', 'sm', goForest); }
-  show('result');
-  fitToDock('result', {at:0.55, hw:0.95, hv:0.34, cx:0, cy:0.14});
-  if (pass){ Sound.sfx.join(); chirp(stage.forest, 1); chirp(stage.mecha, 1); }
-  else Sound.sfx.fail();
+  show('result'); Music.scene('result');
+  fitToDock('result', {at:0.55, hw:0.95, hv:0.34, cx:0, cy:0.14, sway:0.05});
+  if (pass){ Sound.sfx.join(); setTimeout(()=>{ react(stage.forest, 'cheer'); react(stage.mecha, 'cheer'); }, 250); }
+  else { Sound.sfx.fail(); setTimeout(()=>{ react(stage.forest, 'tilt'); react(stage.mecha, 'startle'); }, 250); }
 }
 // メカバードの記録（イベントリストの形）：位置＝小節:拍:刻み、長さ＝拍:刻み（4分音符＝480）
 function eventTable(){
@@ -177,6 +191,13 @@ function eventTable(){
 
 /* ---- ボタン ---- */
 function bindUI(){
+  // ボタンを押したところから、波紋が広がる
+  document.addEventListener('pointerdown', e=>{
+    const b = e.target.closest && e.target.closest('.pill,.chip,.bird,.ptab,.shape,.jack'); if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height)*2.2, s = el('span', 'rip');
+    s.style.width = s.style.height = d + 'px'; s.style.left = (e.clientX - r.left) + 'px'; s.style.top = (e.clientY - r.top) + 'px';
+    b.appendChild(s); setTimeout(()=>s.remove(), 600);
+  }, {passive:true});
   const on = (id, fn)=>$(id).addEventListener('click', e=>{ Sound.init(); fn(e); });
   on('btnStart', ()=>{ Sound.sfx.tap(); goForest(); });
   on('btnHow', ()=>{ Sound.sfx.tap(); $('sheetHow').classList.add('on'); });
@@ -184,6 +205,7 @@ function bindUI(){
   $('sheetHow').addEventListener('click', e=>{ if (e.target === $('sheetHow')) $('sheetHow').classList.remove('on'); });
   on('btnForestTitle', ()=>{ Sound.sfx.tap(); goTitle(); });
   on('btnSound', ()=>{ Sound.setOn(!save.sound); renderForest(); });
+  on('btnBgm', ()=>{ Music.setOn(!save.bgm); renderForest(); Sound.sfx.tap(); });
   on('btnTick', ()=>{ save.tick = !save.tick; persist(); renderForest(); Sound.sfx.tap(); });
   on('btnOpenAll', ()=>{ save.openAll = true; persist(); renderForest(); Sound.sfx.tap(); });
   on('btnMeetBack', ()=>{ Sound.sfx.tap(); goForest(); });

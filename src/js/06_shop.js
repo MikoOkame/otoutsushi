@@ -1,6 +1,6 @@
 /* =====================================================================
    6. 声の工房（音作り）
-   メカバードの断面図の部品をたたいて選び、下の板で調整する。
+   部品は、断面図の下の札（タブ）か、断面図の部品をたたいて選び、下の板で調整する。
    発振器＝VCO と波形、ふいご＝VCA、カム＝ADSR、揺らぎモーター＝LFO と送り先。ゲームの中では、この言葉は出さない。
    ===================================================================== */
 const PART_NAME = {osc:'喉の発振器', cam:'鳴き方のカム', motor:'揺らぎモーター'};
@@ -41,6 +41,7 @@ function buildCut(){
   <g class="part${open('osc') ? '' : ' lock'}" data-part="osc">
     <rect x="70" y="52" width="58" height="104" fill="transparent"/>
     <circle cx="98" cy="74" r="16" fill="#0e1513" stroke="#ecc97a" stroke-width="1.6"/>
+    ${open('osc') ? '<circle class="hot" cx="98" cy="74" r="19"/>' : ''}
     <path id="cutWave" d="" stroke="#ecc97a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
     <circle id="cutJackPitch" cx="98" cy="55" r="3" fill="#0e1513" stroke="#ecc97a" stroke-width="1.2"/>
     <circle class="lamp" id="lamp_osc" cx="80" cy="148" r="3.2" fill="#3a443f"/>
@@ -63,6 +64,7 @@ function buildCut(){
   <g class="part${open('cam') ? '' : ' lock'}" data-part="cam">
     <rect x="196" y="76" width="48" height="80" fill="transparent"/>
     <g id="cutCamRot" transform="translate(220,98)"><path id="cutCam" d="" fill="#3a3324" stroke="#ecc97a" stroke-width="1.5"/><circle r="2.6" fill="#ecc97a"/></g>
+    ${open('cam') ? '<circle class="hot" cx="220" cy="98" r="19"/>' : ''}
     <circle class="lamp" id="lamp_cam" cx="206" cy="148" r="3.2" fill="#3a443f"/>
     <text class="lbl" x="213" y="151.5">カム</text>
     ${open('cam') ? '' : lockIco(240, 148)}
@@ -71,6 +73,7 @@ function buildCut(){
     <rect x="246" y="46" width="70" height="110" fill="transparent"/>
     <rect x="252" y="52" width="30" height="20" rx="4" fill="#0e1513" stroke="#ecc97a" stroke-width="1.5"/>
     <g id="cutMotRot" transform="translate(267,62)"><circle r="6" fill="none" stroke="#c9a35a" stroke-width="1.2"/><circle cx="3.2" r="2.4" fill="#ecc97a"/></g>
+    ${open('motor') ? '<circle class="hot" cx="267" cy="62" r="17"/>' : ''}
     <circle class="lamp" id="lamp_motor" cx="278" cy="148" r="3.2" fill="#3a443f"/>
     <text class="lbl" x="285" y="151.5">揺らぎ</text>
     ${open('motor') ? '' : lockIco(324, 148)}
@@ -86,12 +89,40 @@ function buildCut(){
     const p = g.dataset.part;
     if (p === 'bellows') { toast('ふいごは、カムと揺らぎで動く'); return; }
     if (p === 'beak') { toast('くちばしの絞りは、まだ開けられない'); return; }
-    selectPart(p);
+    if (p !== Shop.sel) selectPart(p);
   }));
   Shop.cut = {wave:$('cutWave'), skin:$('cutBellowsSkin'), foot:$('cutBellowsFoot'), cam:$('cutCam'), camRot:$('cutCamRot'), motRot:$('cutMotRot'), cable:$('cutCable'), plug:$('cutPlug'), sel:$('cutSel')};
   drawCutStatic();
 }
 const SEL_BOX = {osc:[76, 52, 44, 44], cam:[198, 76, 44, 44], motor:[246, 46, 42, 32]};
+/* ---- 部品の札（タブ）：いま開いている部品が一目で分かり、押せば切り替わる ---- */
+const PART_ICON = {
+  osc:'<svg viewBox="0 0 24 24"><path d="M2.5 12c2.2-6.5 4.3-6.5 6.4 0s4.2 6.5 6.3 0 4.2-6.5 6.3 0"/></svg>',
+  cam:'<svg viewBox="0 0 24 24"><path d="M12 3.5c5 0 8.5 3.8 8.5 8.5S17 20.5 12 20.5 4.5 17 5.5 12 8 3.5 12 3.5z"/><circle cx="12" cy="12" r="1.8"/></svg>',
+  motor:'<svg viewBox="0 0 24 24"><rect x="3.5" y="7" width="12" height="10" rx="2.5"/><path d="M15.5 12h3.5M19 9.5v5"/><circle cx="9.5" cy="12" r="2"/></svg>',
+};
+const LOCK_ICON = '<svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8.2a3 3 0 0 1 6 0V11"/></svg>';
+const TAB_NAME = {osc:'発振器', cam:'カム', motor:'揺らぎ'};
+function buildTabs(){
+  const B = Shop.bird, box = $('partTabs'); box.innerHTML = '';
+  for (const p of ['osc', 'cam', 'motor']){
+    const open = B.parts.includes(p), t = el('button', 'ptab' + (open ? '' : ' lock'));
+    t.dataset.part = p;
+    t.innerHTML = `${open ? PART_ICON[p] : LOCK_ICON}<span>${TAB_NAME[p]}</span><i class="lamp" id="tlamp_${p}"></i>`;
+    t.addEventListener('click', ()=>{ if (Shop.sel !== p) selectPart(p); });
+    box.appendChild(t);
+  }
+  syncTabs();
+}
+function syncTabs(){ $('partTabs').querySelectorAll('.ptab').forEach(t=>t.classList.toggle('on', t.dataset.part === Shop.sel)); }
+// はじめて工房に来たときだけ出す吹き出し
+function coachShop(){
+  if (save.coachShop) return;
+  const c = $('coach'); c.classList.add('on');
+  const off = ()=>{ c.classList.remove('on'); save.coachShop = true; persist(); removeEventListener('pointerdown', off, true); };
+  setTimeout(()=>addEventListener('pointerdown', off, true), 400);
+  setTimeout(off, 7000);
+}
 function drawCutStatic(){
   const v = Shop.voice, C = Shop.cut;
   C.wave.setAttribute('d', wavePath(v.wave, 87, 74, 22, 16, 1));
@@ -129,9 +160,10 @@ function animateCut(dt){
 }
 
 /* ---- 部品ごとの板 ---- */
-function selectPart(p){
-  Shop.sel = p; Sound.sfx.tap(); drawCutStatic();
+function selectPart(p, quiet){
+  Shop.sel = p; if (!quiet) Sound.sfx.tap(); drawCutStatic(); syncTabs();
   const pane = $('partPane'), B = Shop.bird, open = B.parts.includes(p);
+  pane.classList.remove('swap'); void pane.offsetWidth; pane.classList.add('swap');
   if (!open){
     pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME[p]}</div><div class="locked">この部品は、まだ開けられない。<br>群れの鳥が増えると、開け方が分かる。</div></div>`;
     return;
@@ -272,7 +304,11 @@ function refreshSim(){
   const show = Shop.heard, ok = s.total >= 0.8 - 1e-9;
   $('simPct').textContent = show ? pct(s.total) + '%' : '？'; $('simPct').classList.toggle('ok', show && ok);
   $('simFill').style.width = show ? pct(s.total) + '%' : '0%';
-  for (const x of s.parts){ const l = $('lamp_' + x.p); if (l) l.setAttribute('fill', !show ? '#3a443f' : x.v >= 0.95 ? '#9fd98a' : x.v >= 0.7 ? '#f0c062' : '#e58a74'); }
+  for (const x of s.parts){
+    const col = !show ? '#3a443f' : x.v >= 0.95 ? '#9fd98a' : x.v >= 0.7 ? '#f0c062' : '#e58a74';
+    const l = $('lamp_' + x.p); if (l) l.setAttribute('fill', col);
+    const tl = $('tlamp_' + x.p); if (tl) tl.style.background = col;
+  }
   $('btnToPlay').disabled = !(show && ok);
   if (show && ok && !save.matched[Shop.bird.id]) { save.matched[Shop.bird.id] = true; persist(); toast('声が似てきた。鳴き交わしに進める'); }
 }
@@ -280,21 +316,23 @@ function refreshSim(){
 /* ---- 聞く ---- */
 let hearGen = 0;
 function playCall(deck, voice, bird, onDone){
-  // 節の最初の一組を鳴らす。鳥の身ぶりは frame の中で時刻を見て動かす
+  // 節の最初の一組を鳴らす（頭の休みは詰める）。鳴らす鳥は、歌う間だけ sing の動きになる。BGM はその間だけ下げる
   Sound.init(); Sound.stopAll(); const my = ++hearGen;
-  const song = SONGS[bird.song], spb = 60/song.bpm, ph = parsePhrase(song.phrases[0], song), t0 = Sound.now() + 0.12, cues = [];
+  clearSing(stage.forest); clearSing(stage.mecha);
+  const song = SONGS[bird.song], spb = 60/song.bpm, ph = parsePhrase(song.phrases[0], song), lead = ph.notes[0].beat, t0 = Sound.now() + 0.12 - lead*spb;
+  const who = deck === 'bird' ? stage.forest : stage.mecha;
   for (const g of groupNotes(ph.notes)){
-    const last = g.notes[g.notes.length - 1], end = t0 + (last.beat + last.len*gateOf(last))*spb;
-    Sound.phrase(deck, voice, g.notes.map(n=>({midi:n.midi, t:t0 + n.beat*spb})), end, g.notes[0].vel);
-    for (const n of g.notes) cues.push({t:t0 + n.beat*spb, who:deck});
+    const first = g.notes[0], last = g.notes[g.notes.length - 1], end = t0 + (last.beat + last.len*gateOf(last))*spb;
+    Sound.phrase(deck, voice, g.notes.map(n=>({midi:n.midi, t:t0 + n.beat*spb})), end, first.vel);
+    singAt(who, t0 + first.beat*spb, end);
   }
-  chirpCues = cues; const dur = ph.beats*spb + 0.5;
+  const dur = (ph.beats - lead)*spb + 0.5;
+  Music.duck(dur + 0.2);
   setTimeout(()=>{ if (my === hearGen && onDone) onDone(); }, dur*1000);
   return dur;
 }
-let chirpCues = [];
 function previewNote(){
   const song = SONGS[Shop.bird.song], ph = parsePhrase(song.phrases[0], song), n = ph.notes[0];
   Sound.init(); const t = Sound.now() + 0.03, v = Sound.start('mecha', Shop.voice, n.midi, t, n.vel); Sound.stop(v, t + 0.55);
-  chirpCues = [{t, who:'mecha'}];
+  singAt(stage.mecha, t, t + 0.55); Music.duck(0.9);
 }

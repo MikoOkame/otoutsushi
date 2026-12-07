@@ -137,6 +137,7 @@ const Sound = (()=>{
     tick(t, accent){ click(t, accent ? 3400 : 2600, accent ? 0.05 : 0.035, accent ? 0.42 : 0.26); },
     join(){ if (!ctx) return; const t = ctx.currentTime + 0.05; [72, 76, 79, 84].forEach((m, i)=>blip(t + i*0.11, mtof(m), 0.5, 0.09, 'triangle')); },
     fail(){ if (!ctx) return; const t = ctx.currentTime + 0.05; [67, 63].forEach((m, i)=>blip(t + i*0.16, mtof(m), 0.45, 0.07, 'triangle')); },
+    ready(){ if (!ctx) return; const t = ctx.currentTime + 0.02; [79, 83, 86, 91].forEach((m, i)=>blip(t + i*0.055, mtof(m), 0.3, 0.05, 'triangle')); },
   };
 
   function setOn(on){ save.sound = on; persist(); if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.05); }
