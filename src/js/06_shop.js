@@ -1,0 +1,300 @@
+/* =====================================================================
+   6. 声の工房（音作り）
+   メカバードの断面図の部品をたたいて選び、下の板で調整する。
+   発振器＝VCO と波形、ふいご＝VCA、カム＝ADSR、揺らぎモーター＝LFO と送り先。ゲームの中では、この言葉は出さない。
+   ===================================================================== */
+const PART_NAME = {osc:'喉の発振器', cam:'鳴き方のカム', motor:'揺らぎモーター'};
+const WAVE_LABEL = {sine:'まる', square:'しかく', sawtooth:'ギザギザ', triangle:'さんかく'};
+const WAVES = ['sine', 'square', 'sawtooth', 'triangle'];
+const LFO_TO_LABEL = {none:'はずす', pitch:'喉', amp:'ふいご', beak:'くちばし'};
+const fmtSec = s=>s < 0.1 ? (s*1000).toFixed(0) + 'ミリ秒' : s.toFixed(2) + '秒';
+function wavePath(wave, x, y, w, h, cycles){
+  let d = ''; const n = 64*cycles;
+  for (let i = 0; i <= n; i++){ const u = i/n, v = waveAt(wave, u*cycles + (wave === 'sine' || wave === 'triangle' ? 0 : 0.0001)); d += (i ? 'L' : 'M') + (x + u*w).toFixed(1) + ' ' + (y - v*h/2).toFixed(1); }
+  return d;
+}
+
+const Shop = {bird:null, sel:'osc', voice:null, heard:false, sim:null, cut:{}, playingT:0, camAng:0, motAng:0};
+
+/* ---- 断面図（SVG。左向きのメカバード） ---- */
+function buildCut(){
+  const B = Shop.bird, open = p=>B.parts.includes(p);
+  const lockIco = (x, y)=>`<g transform="translate(${x},${y})" stroke="currentColor" fill="none" stroke-width="1.3"><rect x="-4.5" y="-1" width="9" height="7" rx="1.5"/><path d="M-2.6 -1v-2.2a2.6 2.6 0 0 1 5.2 0V-1"/></g>`;
+  const svg = `
+  <defs>
+    <linearGradient id="shellG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25332f"/><stop offset="1" stop-color="#18221f"/></linearGradient>
+  </defs>
+  <g stroke="#c9a35a" stroke-width="1.6" fill="url(#shellG)" stroke-linejoin="round">
+    <path d="M286 70 L346 48 L340 72 L352 80 L288 98 Z"/>
+    <ellipse cx="196" cy="80" rx="100" ry="44"/>
+    <circle cx="88" cy="62" r="32"/>
+    <path d="M60 55 L24 66 L60 74 Z" fill="#3a3324"/>
+  </g>
+  <g stroke="#c9a35a" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M178 122 L173 134 M167 134 L179 134 M214 122 L218 134 M212 134 L224 134"/></g>
+  <g stroke="rgba(201,163,90,.4)" stroke-width="1" fill="none"><path d="M128 44 Q196 26 268 50"/><path d="M134 118 Q200 132 262 112"/></g>
+  <g fill="rgba(201,163,90,.7)"><circle cx="134" cy="43" r="1.5"/><circle cx="166" cy="36" r="1.5"/><circle cx="200" cy="35" r="1.5"/><circle cx="234" cy="39" r="1.5"/><circle cx="150" cy="122" r="1.5"/><circle cx="246" cy="117" r="1.5"/></g>
+  <g transform="translate(76,50)"><circle r="6" fill="#d8d2c4" stroke="#6b604c" stroke-width="1"/><path d="M-3.4 0H3.4M0 -3.4V3.4" stroke="#6b604c" stroke-width="1.4"/></g>
+  <path id="cutPipe" d="M140 80 Q126 80 114 76" stroke="#8f7a52" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path id="cutRod" d="M220 84 L166 100" stroke="#8f7a52" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <g stroke="rgba(246,240,228,.22)" stroke-width="1" stroke-dasharray="2 2" fill="none"><path d="M98 92 V138"/><path d="M156 104 V138"/><path d="M220 114 V138"/><path d="M267 72 L290 138"/></g>
+
+  <g class="part${open('osc') ? '' : ' lock'}" data-part="osc">
+    <rect x="70" y="52" width="58" height="104" fill="transparent"/>
+    <circle cx="98" cy="74" r="16" fill="#0e1513" stroke="#ecc97a" stroke-width="1.6"/>
+    <path id="cutWave" d="" stroke="#ecc97a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+    <circle id="cutJackPitch" cx="98" cy="55" r="3" fill="#0e1513" stroke="#ecc97a" stroke-width="1.2"/>
+    <circle class="lamp" id="lamp_osc" cx="80" cy="148" r="3.2" fill="#3a443f"/>
+    <text class="lbl" x="87" y="151.5">発振器</text>
+  </g>
+  <g class="part lock" data-part="beak" style="opacity:.55">
+    <rect x="20" y="44" width="40" height="34" fill="transparent"/>
+    <circle cx="50" cy="56" r="3" fill="#0e1513" stroke="#8f7a52" stroke-width="1.2"/>
+  </g>
+  <g class="part" data-part="bellows">
+    <rect x="132" y="50" width="48" height="106" fill="transparent"/>
+    <g id="cutBellows">
+      <rect x="140" y="58" width="34" height="4" rx="1.5" fill="#c9a35a"/>
+      <path id="cutBellowsSkin" d="" fill="#3a3324" stroke="#c9a35a" stroke-width="1.2" stroke-linejoin="round"/>
+      <rect id="cutBellowsFoot" x="140" y="92" width="34" height="4" rx="1.5" fill="#c9a35a"/>
+    </g>
+    <circle id="cutJackAmp" cx="157" cy="54" r="3" fill="#0e1513" stroke="#ecc97a" stroke-width="1.2"/>
+    <text class="lbl" x="142" y="151.5">ふいご</text>
+  </g>
+  <g class="part${open('cam') ? '' : ' lock'}" data-part="cam">
+    <rect x="196" y="76" width="48" height="80" fill="transparent"/>
+    <g id="cutCamRot" transform="translate(220,98)"><path id="cutCam" d="" fill="#3a3324" stroke="#ecc97a" stroke-width="1.5"/><circle r="2.6" fill="#ecc97a"/></g>
+    <circle class="lamp" id="lamp_cam" cx="206" cy="148" r="3.2" fill="#3a443f"/>
+    <text class="lbl" x="213" y="151.5">カム</text>
+    ${open('cam') ? '' : lockIco(240, 148)}
+  </g>
+  <g class="part${open('motor') ? '' : ' lock'}" data-part="motor">
+    <rect x="246" y="46" width="70" height="110" fill="transparent"/>
+    <rect x="252" y="52" width="30" height="20" rx="4" fill="#0e1513" stroke="#ecc97a" stroke-width="1.5"/>
+    <g id="cutMotRot" transform="translate(267,62)"><circle r="6" fill="none" stroke="#c9a35a" stroke-width="1.2"/><circle cx="3.2" r="2.4" fill="#ecc97a"/></g>
+    <circle class="lamp" id="lamp_motor" cx="278" cy="148" r="3.2" fill="#3a443f"/>
+    <text class="lbl" x="285" y="151.5">揺らぎ</text>
+    ${open('motor') ? '' : lockIco(324, 148)}
+  </g>
+  <path id="cutCable" d="" stroke="#e58a74" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle id="cutPlug" r="3.4" fill="#e58a74"/>
+  <rect id="cutSel" x="0" y="0" width="0" height="0" rx="10" fill="none" stroke="#ecc97a" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  const cut = $('cut'); cut.innerHTML = svg;
+  if (!open('osc')) cut.querySelector('[data-part="osc"]').style.opacity = 0.5;
+  if (!open('cam')) cut.querySelector('[data-part="cam"]').style.opacity = 0.45;
+  if (!open('motor')) { cut.querySelector('[data-part="motor"]').style.opacity = 0.45; }
+  cut.querySelectorAll('.part').forEach(g=>g.addEventListener('click', ()=>{
+    const p = g.dataset.part;
+    if (p === 'bellows') { toast('ふいごは、カムと揺らぎで動く'); return; }
+    if (p === 'beak') { toast('くちばしの絞りは、まだ開けられない'); return; }
+    selectPart(p);
+  }));
+  Shop.cut = {wave:$('cutWave'), skin:$('cutBellowsSkin'), foot:$('cutBellowsFoot'), cam:$('cutCam'), camRot:$('cutCamRot'), motRot:$('cutMotRot'), cable:$('cutCable'), plug:$('cutPlug'), sel:$('cutSel')};
+  drawCutStatic();
+}
+const SEL_BOX = {osc:[76, 52, 44, 44], cam:[198, 76, 44, 44], motor:[246, 46, 42, 32]};
+function drawCutStatic(){
+  const v = Shop.voice, C = Shop.cut;
+  C.wave.setAttribute('d', wavePath(v.wave, 87, 74, 22, 16, 1));
+  // カムの輪郭：鳴き方の形を、円盤のまわりに巻いたもの（太いところほど、ふいごを強く押す）
+  let d = ''; const n = 72, gate = 0.55, total = gate + Math.max(v.r, 0.01) + 0.05;
+  for (let i = 0; i <= n; i++){ const th = i/n*Math.PI*2, e = envShape(v, i/n*total, gate), r = 9 + e*7; d += (i ? 'L' : 'M') + (Math.cos(th - Math.PI/2)*r).toFixed(1) + ' ' + (Math.sin(th - Math.PI/2)*r).toFixed(1); }
+  C.cam.setAttribute('d', d + 'Z');
+  // ケーブル
+  const from = [267, 52], to = v.lfo.to === 'pitch' ? [98, 55] : v.lfo.to === 'amp' ? [157, 54] : null;
+  if (to){ C.cable.setAttribute('d', `M${from[0]} ${from[1]} C ${from[0]} 8, ${to[0] + 26} 6, ${to[0]} ${to[1] - 3}`); C.plug.setAttribute('cx', to[0]); C.plug.setAttribute('cy', to[1] - 3); }
+  else { C.cable.setAttribute('d', `M${from[0]} ${from[1]} C ${from[0]} 24, 304 22, 308 40`); C.plug.setAttribute('cx', 308); C.plug.setAttribute('cy', 42); }
+  const sb = SEL_BOX[Shop.sel]; C.sel.setAttribute('x', sb[0]); C.sel.setAttribute('y', sb[1]); C.sel.setAttribute('width', sb[2]); C.sel.setAttribute('height', sb[3]);
+  $('cut').querySelectorAll('.part').forEach(g=>g.classList.toggle('sel', g.dataset.part === Shop.sel));
+}
+// ふいごの開き（0〜1）。鳴っている自分の声から読む
+function bellowsOpen(){
+  const ctx = Sound.ctx; if (!ctx) return 0; let e = 0;
+  for (const v of Sound.live){ if (v.deck !== 'mecha' || v.dead) continue; const val = v.off ? Math.max(0, v.env.gain.value) : Sound.envAt(v, ctx.currentTime); e = Math.max(e, clamp(val/v.peak, 0, 1)); }
+  return e;
+}
+function animateCut(dt){
+  if (!Shop.bird || !Shop.cut.skin) return;
+  const e = bellowsOpen(), v = Shop.voice, C = Shop.cut, sounding = e > 0.01;
+  let wob = 0;
+  if (sounding && v.lfo.to === 'amp') wob = Math.sin(performance.now()/1000*Math.PI*2*v.lfo.rate)*v.lfo.depth*0.35;
+  const h = 8 + 22*clamp(e*(1 + wob), 0, 1), top = 62, foot = top + h, folds = 4; let d = `M142 ${top}`;
+  for (let i = 1; i <= folds*2; i++){ const y = top + h*i/(folds*2), x = i%2 ? 137 : 142; d += ` L${x} ${y.toFixed(1)}`; }
+  d += ` L172 ${foot.toFixed(1)}`;
+  for (let i = folds*2 - 1; i >= 0; i--){ const y = top + h*i/(folds*2), x = i%2 ? 177 : 172; d += ` L${x} ${y.toFixed(1)}`; }
+  C.skin.setAttribute('d', d + 'Z'); C.foot.setAttribute('y', foot);
+  $('cutRod').setAttribute('d', `M220 84 L166 ${(foot + 4).toFixed(1)}`);
+  Shop.camAng += dt*(sounding ? 260 : 18); C.camRot.setAttribute('transform', `translate(220,98) rotate(${(Shop.camAng%360).toFixed(1)})`);
+  const motorOn = v.lfo.to !== 'none' && Shop.bird.parts.includes('motor');
+  Shop.motAng += dt*(motorOn ? 360*Math.min(v.lfo.rate, 8)*0.5 : 0); C.motRot.setAttribute('transform', `translate(267,62) rotate(${(Shop.motAng%360).toFixed(1)})`);
+}
+
+/* ---- 部品ごとの板 ---- */
+function selectPart(p){
+  Shop.sel = p; Sound.sfx.tap(); drawCutStatic();
+  const pane = $('partPane'), B = Shop.bird, open = B.parts.includes(p);
+  if (!open){
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME[p]}</div><div class="locked">この部品は、まだ開けられない。<br>群れの鳥が増えると、開け方が分かる。</div></div>`;
+    return;
+  }
+  if (p === 'osc'){
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.osc}<small>声の波のかたち</small></div>
+      <canvas class="scope" id="scOsc"></canvas>
+      <div class="shapes">${WAVES.map(w=>`<button class="shape" data-w="${w}"><svg viewBox="0 0 34 20"><path d="${wavePath(w, 2, 10, 30, 14, 1)}"/></svg>${WAVE_LABEL[w]}</button>`).join('')}</div></div>`;
+    pane.querySelectorAll('.shape').forEach(b=>b.addEventListener('click', ()=>{ Shop.voice.wave = b.dataset.w; changed(true); }));
+  }
+  if (p === 'cam'){
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>丸い点を動かす</small></div>
+      <canvas class="scope" id="scCam"></canvas>
+      <div class="reads"><div>立ち上がり<b id="rdA"></b></div><div>下がり<b id="rdD"></b></div><div>保ち<b id="rdS"></b></div><div>余韻<b id="rdR"></b></div></div></div>`;
+    bindCam($('scCam'));
+  }
+  if (p === 'motor'){
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.motor}<small>ケーブルの差し先</small></div>
+      <div class="jacks">${['none', 'pitch', 'amp', 'beak'].map(k=>`<button class="jack" data-k="${k}"${k === 'beak' ? ' disabled' : ''}>${LFO_TO_LABEL[k]}</button>`).join('')}</div>
+      <div class="slider"><label>はやさ</label><input type="range" id="rgRate" min="0" max="1000"><output id="otRate"></output></div>
+      <div class="slider"><label>ふかさ</label><input type="range" id="rgDepth" min="0" max="100"><output id="otDepth"></output></div>
+      <canvas class="scope" id="scMot"></canvas></div>`;
+    pane.querySelectorAll('.jack').forEach(b=>b.addEventListener('click', ()=>{ Shop.voice.lfo.to = b.dataset.k; changed(true); }));
+    const rr = $('rgRate'), rd = $('rgDepth');
+    rr.addEventListener('input', ()=>{ Shop.voice.lfo.rate = +(0.5*Math.pow(24, rr.value/1000)).toFixed(2); changed(false); });
+    rd.addEventListener('input', ()=>{ Shop.voice.lfo.depth = rd.value/100; changed(false); });
+    rr.addEventListener('change', ()=>previewNote()); rd.addEventListener('change', ()=>previewNote());
+  }
+  layoutScopes(); refreshPane();
+}
+function changed(play){ persist(); drawCutStatic(); refreshPane(); refreshSim(); if (play) { Sound.sfx.ratchet(); previewNote(); } }
+function refreshPane(){
+  const v = Shop.voice;
+  if (Shop.sel === 'osc' && $('scOsc')) { $('partPane').querySelectorAll('.shape').forEach(b=>b.classList.toggle('on', b.dataset.w === v.wave)); drawOsc(); }
+  if (Shop.sel === 'cam' && $('scCam')) { $('rdA').textContent = fmtSec(v.a); $('rdD').textContent = fmtSec(v.d); $('rdS').textContent = pct(v.s) + '%'; $('rdR').textContent = fmtSec(v.r); drawCam(); }
+  if (Shop.sel === 'motor' && $('scMot')){
+    $('partPane').querySelectorAll('.jack').forEach(b=>b.classList.toggle('on', b.dataset.k === v.lfo.to));
+    const rr = $('rgRate'), rd = $('rgDepth'), off = v.lfo.to === 'none';
+    rr.value = Math.round(Math.log(v.lfo.rate/0.5)/Math.log(24)*1000); rd.value = Math.round(v.lfo.depth*100); rr.disabled = rd.disabled = off;
+    $('otRate').textContent = v.lfo.rate.toFixed(1) + '回/秒'; $('otDepth').textContent = pct(v.lfo.depth) + '%';
+    drawMot();
+  }
+}
+function scopeCtx(c){
+  const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3), w = Math.max(10, r.width), h = +c.dataset.h || 100;
+  if (c.width !== Math.round(w*dpr) || c.height !== Math.round(h*dpr)) { c.width = Math.round(w*dpr); c.height = Math.round(h*dpr); c.style.height = h + 'px'; }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#101816'; g.fillRect(0, 0, w, h);   // 不透明に塗ってから描く
+  return {g, w, h};
+}
+function layoutScopes(){ const o = $('scOsc'), c = $('scCam'), m = $('scMot'); if (o) o.dataset.h = 96; if (c) c.dataset.h = 124; if (m) m.dataset.h = 62; }
+const GOLD = '#ecc97a', INK = '#f6f0e4', DIMC = 'rgba(246,240,228,.35)';
+function dashed(g, on){ g.setLineDash(on ? [5, 4] : []); }
+function drawOsc(){
+  const {g, w, h} = scopeCtx($('scOsc')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard;
+  const ww = w*0.56, cy = h/2, amp = h*0.34;
+  g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(8, cy); g.lineTo(ww - 4, cy); g.stroke();
+  const line = (wave, col, dash, lw)=>{ g.strokeStyle = col; g.lineWidth = lw; dashed(g, dash); g.beginPath(); for (let i = 0; i <= 120; i++){ const u = i/120, y = cy - waveAt(wave, u*2 + 0.0001)*amp; if (i) g.lineTo(10 + u*(ww - 20), y); else g.moveTo(10 + u*(ww - 20), y); } g.stroke(); dashed(g, false); };
+  if (show) line(T.wave, GOLD, true, 2);
+  line(v.wave, INK, false, 2);
+  // 倍音の棒
+  const x0 = ww + 6, bw = (w - x0 - 10)/8, hm = harmonics(v.wave, 8), ht = harmonics(T.wave, 8), base = h - 16, top = 12;
+  g.fillStyle = 'rgba(246,240,228,.1)'; g.fillRect(x0 - 2, top - 4, 1, base - top + 8);
+  for (let k = 0; k < 8; k++){
+    const x = x0 + k*bw + bw*0.18, bh = Math.sqrt(hm[k])*(base - top);
+    g.fillStyle = INK; g.fillRect(x, base - bh, bw*0.64, bh);
+    if (show){ const th = Math.sqrt(ht[k])*(base - top); g.fillStyle = GOLD; g.fillRect(x - 2, base - th - 1.5, bw*0.64 + 4, 3); }
+    g.fillStyle = 'rgba(246,240,228,.45)'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText(k + 1, x + bw*0.32, h - 4);
+  }
+  legend(g, w, show);
+}
+function legend(g, w, show, right){
+  g.font = '600 9.5px sans-serif';
+  const a = '━ 自分', b = show ? '┅ お手本' : '┅ お手本（聞くと見える）', wa = g.measureText(a).width, wb = g.measureText(b).width, x = right ? w - 8 - wb - 10 - wa : 8;
+  g.textAlign = 'left'; g.fillStyle = INK; g.fillText(a, x, 11);
+  g.fillStyle = show ? GOLD : DIMC; g.fillText(b, x + wa + 10, 11);
+}
+/* カム：点を引っぱって形を作る。横の位置は区間ごとの対数（短い時間を細かく選べるように） */
+const CAM_RANGE = {a:[0.002, 1.0], d:[0.01, 1.5], r:[0.01, 1.5]};
+const logU = (x, [lo, hi])=>Math.log(clamp(x, lo, hi)/lo)/Math.log(hi/lo);
+const logX = (u, [lo, hi])=>lo*Math.pow(hi/lo, clamp(u, 0, 1));
+function camGeom(w, h){ const x0 = 14, x1 = w - 12, PW = x1 - x0, top = 20, bot = h - 14; return {x0, PW, top, bot, segA:0.24*PW, segD:0.24*PW, relX:x0 + 0.62*PW, segR:0.38*PW - 2}; }
+function camPts(v, G){
+  const xa = G.x0 + G.segA*logU(v.a, CAM_RANGE.a), xd = xa + G.segD*logU(v.d, CAM_RANGE.d), ys = G.bot - (G.bot - G.top)*v.s, xr = G.relX + G.segR*logU(v.r, CAM_RANGE.r);
+  return {xa, xd, ys, xr};
+}
+function drawCam(){
+  const {g, w, h} = scopeCtx($('scCam')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard, G = camGeom(w, h);
+  g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(G.x0 + G.PW, G.bot); g.stroke();
+  g.setLineDash([2, 3]); g.beginPath(); g.moveTo(G.relX, G.top - 6); g.lineTo(G.relX, G.bot); g.stroke(); g.setLineDash([]);
+  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText('ここで離す', G.relX, h - 3);
+  const shape = (vv, col, dash, fill)=>{
+    const P = camPts(vv, G); g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(P.xa, G.top); g.lineTo(P.xd, P.ys); g.lineTo(G.relX, P.ys); g.lineTo(P.xr, G.bot);
+    if (fill) { g.fillStyle = 'rgba(246,240,228,.09)'; g.fill(); }
+    g.strokeStyle = col; g.lineWidth = 2; dashed(g, dash); g.stroke(); dashed(g, false);
+    return P;
+  };
+  if (show) shape(T, GOLD, true, false);
+  const P = shape(v, INK, false, true);
+  for (const [x, y] of [[P.xa, G.top], [P.xd, P.ys], [P.xr, G.bot]]){ g.fillStyle = '#101816'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI*2); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 2; g.stroke(); g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, 3, 0, Math.PI*2); g.fill(); }
+  legend(g, w, show, true);
+}
+function bindCam(c){
+  let drag = null;
+  const pos = e=>{ const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, +c.dataset.h || 124]; };
+  c.style.touchAction = 'none';
+  c.addEventListener('pointerdown', e=>{
+    const [x, y, w, h] = pos(e), G = camGeom(w, h), P = camPts(Shop.voice, G);
+    const cands = [['a', P.xa, G.top], ['ds', P.xd, P.ys], ['r', P.xr, G.bot]].map(([k, px, py])=>[k, Math.hypot(px - x, py - y)]).sort((p, q)=>p[1] - q[1]);
+    if (cands[0][1] > 34) return;
+    drag = cands[0][0]; c.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  c.addEventListener('pointermove', e=>{
+    if (!drag) return; const [x, y, w, h] = pos(e), G = camGeom(w, h), v = Shop.voice;
+    if (drag === 'a') v.a = +logX((x - G.x0)/G.segA, CAM_RANGE.a).toFixed(4);
+    if (drag === 'ds'){ const xa = G.x0 + G.segA*logU(v.a, CAM_RANGE.a); v.d = +logX((x - xa)/G.segD, CAM_RANGE.d).toFixed(3); v.s = +clamp((G.bot - y)/(G.bot - G.top), 0, 1).toFixed(2); }
+    if (drag === 'r') v.r = +logX((x - G.relX)/G.segR, CAM_RANGE.r).toFixed(3);
+    changed(false);
+  });
+  const up = ()=>{ if (drag) { drag = null; Sound.sfx.ratchet(); previewNote(); } };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+}
+function drawMot(){
+  const {g, w, h} = scopeCtx($('scMot')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard, cy = h/2 + 5;
+  const wav = (L, col, dash)=>{ g.strokeStyle = col; g.lineWidth = 2; dashed(g, dash); g.beginPath();
+    for (let i = 0; i <= 160; i++){ const u = i/160, t = u*1.0, on = L.to !== 'none', y = on ? Math.sin(t*Math.PI*2*L.rate)*L.depth*(h*0.36) : 0; if (i) g.lineTo(10 + u*(w - 20), cy - y); else g.moveTo(10 + u*(w - 20), cy - y); }
+    g.stroke(); dashed(g, false); };
+  g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(10, cy); g.lineTo(w - 10, cy); g.stroke();
+  if (show) wav(T.lfo, GOLD, true);
+  wav(v.lfo, INK, false);
+  legend(g, w, show);
+  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'right'; g.fillText('1秒', w - 8, h - 4);
+  if (show && T.lfo.to !== 'none'){ g.textAlign = 'right'; g.fillStyle = GOLD; g.fillText('お手本の差し先：' + LFO_TO_LABEL[T.lfo.to], w - 8, 11); }
+}
+
+/* ---- 似ている度 ---- */
+function refreshSim(){
+  const s = similarity(Shop.bird, Shop.voice); Shop.sim = s;
+  const show = Shop.heard, ok = s.total >= 0.8 - 1e-9;
+  $('simPct').textContent = show ? pct(s.total) + '%' : '？'; $('simPct').classList.toggle('ok', show && ok);
+  $('simFill').style.width = show ? pct(s.total) + '%' : '0%';
+  for (const x of s.parts){ const l = $('lamp_' + x.p); if (l) l.setAttribute('fill', !show ? '#3a443f' : x.v >= 0.95 ? '#9fd98a' : x.v >= 0.7 ? '#f0c062' : '#e58a74'); }
+  $('btnToPlay').disabled = !(show && ok);
+  if (show && ok && !save.matched[Shop.bird.id]) { save.matched[Shop.bird.id] = true; persist(); toast('声が似てきた。鳴き交わしに進める'); }
+}
+
+/* ---- 聞く ---- */
+let hearGen = 0;
+function playCall(deck, voice, bird, onDone){
+  // 節の最初の一組を鳴らす。鳥の身ぶりは frame の中で時刻を見て動かす
+  Sound.init(); Sound.stopAll(); const my = ++hearGen;
+  const song = SONGS[bird.song], spb = 60/song.bpm, ph = parsePhrase(song.phrases[0], song), t0 = Sound.now() + 0.12, cues = [];
+  for (const g of groupNotes(ph.notes)){
+    const last = g.notes[g.notes.length - 1], end = t0 + (last.beat + last.len*gateOf(last))*spb;
+    Sound.phrase(deck, voice, g.notes.map(n=>({midi:n.midi, t:t0 + n.beat*spb})), end, g.notes[0].vel);
+    for (const n of g.notes) cues.push({t:t0 + n.beat*spb, who:deck});
+  }
+  chirpCues = cues; const dur = ph.beats*spb + 0.5;
+  setTimeout(()=>{ if (my === hearGen && onDone) onDone(); }, dur*1000);
+  return dur;
+}
+let chirpCues = [];
+function previewNote(){
+  const song = SONGS[Shop.bird.song], ph = parsePhrase(song.phrases[0], song), n = ph.notes[0];
+  Sound.init(); const t = Sound.now() + 0.03, v = Sound.start('mecha', Shop.voice, n.midi, t, n.vel); Sound.stop(v, t + 0.55);
+  chirpCues = [{t, who:'mecha'}];
+}
