@@ -4,6 +4,7 @@
 MIDI検定の知識（シンセの部品と、Gate Time の決まり）を隠し味にしている。設計の経緯は `DESIGN.md`。
 
 - 遊ぶもの：`prototypes/otoutsushi.html`（単体 HTML。約 1.8MB。three.js と鳥の素材を埋め込んでいるので、通信なしで動く）。
+- アーティファクト（非公開）：https://claude.ai/artifact/Ei9tCiikP4iYLoaJkqW6sY 。`prototypes/otoutsushi.html` から公開している。直すときは `src/` を直してビルドし、同じ URL に公開し直す。
 - 作り方：`src/` を直して `node otoutsushi/tools/build.mjs`。`prototypes/otoutsushi.html` は手で直さない。
   - three.js の束は、羽休めの `hane-yasume/vendor/three-bundle.js` を共用する（`otoutsushi/vendor/` に置けば、そちらが先に使われる）。
   - 鳥のモデルとテクスチャは `shared/bird/` から読む。
