@@ -274,8 +274,8 @@ function drawCam(){
   vbar(P.xa, hot('a'), false, camDrag === 'a' ? 3 : 2); vbar(P.xd, hot('d'), false, camDrag === 'd' ? 3 : 2); vbar(P.xr, hot('r'), false, camDrag === 'r' ? 3 : 2); hbar(P.ys, hot('s'), false, camDrag === 's' ? 3 : 2);
   // つまみ（棒の端の札）
   const tab = (x, y, t, k)=>{ g.font = '700 9.5px sans-serif'; const tw = g.measureText(t).width + 10; g.fillStyle = camDrag === k ? GOLD : '#2a3430'; rr(g, x - tw/2, y - 8, tw, 15, 4); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 1; g.stroke(); g.fillStyle = camDrag === k ? '#1d1a10' : INK; g.textAlign = 'center'; g.fillText(t, x, y + 3); };
-  tab(P.xa, G.bot + 9, '立上', 'a'); tab(P.xd, G.bot + 9, '下降', 'd'); tab(P.xr, G.bot + 9, '余韻', 'r');
-  tab(G.x0 + 16, clamp(P.ys, G.top + 6, G.bot - 8), '保ち', 's');
+  tab(P.xa, G.bot + 9, 'ATTACK', 'a'); tab(P.xd, G.bot + 9, 'DECAY', 'd'); tab(P.xr, G.bot + 9, 'RELEASE', 'r');
+  tab(G.x0 + 24, clamp(P.ys, G.top + 6, G.bot - 8), 'SUSTAIN', 's');
   legend(g, w, show, true);
   // 鳴っている一音が、いまカムのどこにいるか（光の点と縦線）。区間の名前も光らせる
   let ph = '';
@@ -305,7 +305,7 @@ function bindCam(c){
     // いちばん近い棒をつかむ（縦の棒は横の距離、横の棒は縦の距離。札の上なら確実にその棒）
     const cands = [['a', Math.abs(P.xa - x)], ['d', Math.abs(P.xd - x)], ['r', Math.abs(P.xr - x)], ['s', Math.abs(P.ys - y)]];
     if (y > G.bot) cands[3][1] = 99;
-    if (x < G.x0 + 34 && Math.abs(P.ys - y) < 12) cands[3][1] = 0;
+    if (x < G.x0 + 50 && Math.abs(P.ys - y) < 12) cands[3][1] = 0;
     cands.sort((p, q)=>p[1] - q[1]);
     if (cands[0][1] > 22) return;
     drag = cands[0][0]; camDrag = drag; drawCam(); c.setPointerCapture(e.pointerId); e.preventDefault(); notch = ''; camLoopStart();
