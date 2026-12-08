@@ -176,7 +176,7 @@ function selectPart(p, quiet){
     pane.querySelectorAll('.shape').forEach(b=>b.addEventListener('click', ()=>{ Shop.voice.wave = b.dataset.w; changed(true); }));
   }
   if (p === 'cam'){
-    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>点をつかむと鳴りつづける。動かしながら聞く</small></div>
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>棒をつかんで動かす。つかんでいるあいだ鳴りつづける</small></div>
       <canvas class="scope" id="scCam"></canvas>
       <div class="reads"><div id="phA">立ち上がり<b id="rdA"></b></div><div id="phD">下がり<b id="rdD"></b></div><div id="phS">保ち<b id="rdS"></b></div><div id="phR">余韻<b id="rdR"></b></div></div>
       <div class="camBtns"><button class="cbtn" id="btnCamMe">▶ 自分の一音</button><button class="cbtn" id="btnCamModel">▶ お手本の一音</button></div></div>`;
@@ -217,7 +217,7 @@ function scopeCtx(c){
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#101816'; g.fillRect(0, 0, w, h);   // 不透明に塗ってから描く
   return {g, w, h};
 }
-function layoutScopes(){ const o = $('scOsc'), c = $('scCam'), m = $('scMot'); if (o) o.dataset.h = 96; if (c) c.dataset.h = 124; if (m) m.dataset.h = 62; }
+function layoutScopes(){ const o = $('scOsc'), c = $('scCam'), m = $('scMot'); if (o) o.dataset.h = 96; if (c) c.dataset.h = 150; if (m) m.dataset.h = 62; }
 const GOLD = '#ecc97a', INK = '#f6f0e4', DIMC = 'rgba(246,240,228,.35)';
 function dashed(g, on){ g.setLineDash(on ? [5, 4] : []); }
 function drawOsc(){
@@ -248,7 +248,7 @@ function legend(g, w, show, right){
 const CAM_RANGE = {a:[0.002, 1.0], d:[0.01, 1.5], r:[0.01, 1.5]};
 const logU = (x, [lo, hi])=>Math.log(clamp(x, lo, hi)/lo)/Math.log(hi/lo);
 const logX = (u, [lo, hi])=>lo*Math.pow(hi/lo, clamp(u, 0, 1));
-function camGeom(w, h){ const x0 = 14, x1 = w - 12, PW = x1 - x0, top = 20, bot = h - 14; return {x0, PW, top, bot, segA:0.24*PW, segD:0.24*PW, relX:x0 + 0.62*PW, segR:0.38*PW - 2}; }
+function camGeom(w, h){ const x0 = 14, x1 = w - 12, PW = x1 - x0, top = 26, bot = h - 22; return {x0, PW, top, bot, segA:0.24*PW, segD:0.24*PW, relX:x0 + 0.62*PW, segR:0.38*PW - 2}; }
 function camPts(v, G){
   const xa = G.x0 + G.segA*logU(v.a, CAM_RANGE.a), xd = xa + G.segD*logU(v.d, CAM_RANGE.d), ys = G.bot - (G.bot - G.top)*v.s, xr = G.relX + G.segR*logU(v.r, CAM_RANGE.r);
   return {xa, xd, ys, xr};
@@ -257,7 +257,7 @@ function drawCam(){
   const {g, w, h} = scopeCtx($('scCam')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard, G = camGeom(w, h);
   g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(G.x0 + G.PW, G.bot); g.stroke();
   g.setLineDash([2, 3]); g.beginPath(); g.moveTo(G.relX, G.top - 6); g.lineTo(G.relX, G.bot); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText('ここで離す', G.relX, h - 3);
+  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText('ここで離す', G.relX, G.top - 10);
   const shape = (vv, col, dash, fill)=>{
     const P = camPts(vv, G); g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(P.xa, G.top); g.lineTo(P.xd, P.ys); g.lineTo(G.relX, P.ys); g.lineTo(P.xr, G.bot);
     if (fill) { g.fillStyle = 'rgba(246,240,228,.09)'; g.fill(); }
@@ -266,7 +266,16 @@ function drawCam(){
   };
   if (show) shape(T, GOLD, true, false);
   const P = shape(v, INK, false, true);
-  for (const [x, y] of [[P.xa, G.top], [P.xd, P.ys], [P.xr, G.bot]]){ g.fillStyle = '#101816'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI*2); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 2; g.stroke(); g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, 3, 0, Math.PI*2); g.fill(); }
+  // 棒：立ち上がり・下がり・余韻は縦の棒（左右に動かす）、保ちは横の棒（上下に動かす）。お手本の棒は金の点線
+  const vbar = (x, col, dash, lw)=>{ g.strokeStyle = col; g.lineWidth = lw; dashed(g, dash); g.beginPath(); g.moveTo(x, G.top - 8); g.lineTo(x, G.bot + 2); g.stroke(); dashed(g, false); };
+  const hbar = (y, col, dash, lw)=>{ g.strokeStyle = col; g.lineWidth = lw; dashed(g, dash); g.beginPath(); g.moveTo(G.x0, y); g.lineTo(G.x0 + G.PW, y); g.stroke(); dashed(g, false); };
+  if (show){ const Q = camPts(T, G); vbar(Q.xa, GOLD, true, 1.2); vbar(Q.xd, GOLD, true, 1.2); vbar(Q.xr, GOLD, true, 1.2); hbar(Q.ys, GOLD, true, 1.2); }
+  const hot = k=>camDrag === k ? '#fff3cf' : 'rgba(246,240,228,.75)';
+  vbar(P.xa, hot('a'), false, camDrag === 'a' ? 3 : 2); vbar(P.xd, hot('d'), false, camDrag === 'd' ? 3 : 2); vbar(P.xr, hot('r'), false, camDrag === 'r' ? 3 : 2); hbar(P.ys, hot('s'), false, camDrag === 's' ? 3 : 2);
+  // つまみ（棒の端の札）
+  const tab = (x, y, t, k)=>{ g.font = '700 9.5px sans-serif'; const tw = g.measureText(t).width + 10; g.fillStyle = camDrag === k ? GOLD : '#2a3430'; rr(g, x - tw/2, y - 8, tw, 15, 4); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 1; g.stroke(); g.fillStyle = camDrag === k ? '#1d1a10' : INK; g.textAlign = 'center'; g.fillText(t, x, y + 3); };
+  tab(P.xa, G.bot + 9, '立上', 'a'); tab(P.xd, G.bot + 9, '下降', 'd'); tab(P.xr, G.bot + 9, '余韻', 'r');
+  tab(G.x0 + 16, clamp(P.ys, G.top + 6, G.bot - 8), '保ち', 's');
   legend(g, w, show, true);
   // 鳴っている一音が、いまカムのどこにいるか（光の点と縦線）。区間の名前も光らせる
   let ph = '';
@@ -286,27 +295,33 @@ function drawCam(){
   }
   for (const k of ['A', 'D', 'S', 'R']){ const el2 = $('ph' + k); if (el2) el2.classList.toggle('on', ph === k || false); }
 }
+let camDrag = null;
 function bindCam(c){
   let drag = null, notch = '';
-  const pos = e=>{ const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, +c.dataset.h || 124]; };
+  const pos = e=>{ const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, +c.dataset.h || 150]; };
   c.style.touchAction = 'none';
   c.addEventListener('pointerdown', e=>{
     const [x, y, w, h] = pos(e), G = camGeom(w, h), P = camPts(Shop.voice, G);
-    const cands = [['a', P.xa, G.top], ['ds', P.xd, P.ys], ['r', P.xr, G.bot]].map(([k, px, py])=>[k, Math.hypot(px - x, py - y)]).sort((p, q)=>p[1] - q[1]);
-    if (cands[0][1] > 34) return;
-    drag = cands[0][0]; c.setPointerCapture(e.pointerId); e.preventDefault(); notch = ''; camLoopStart();
+    // いちばん近い棒をつかむ（縦の棒は横の距離、横の棒は縦の距離。札の上なら確実にその棒）
+    const cands = [['a', Math.abs(P.xa - x)], ['d', Math.abs(P.xd - x)], ['r', Math.abs(P.xr - x)], ['s', Math.abs(P.ys - y)]];
+    if (y > G.bot) cands[3][1] = 99;
+    if (x < G.x0 + 34 && Math.abs(P.ys - y) < 12) cands[3][1] = 0;
+    cands.sort((p, q)=>p[1] - q[1]);
+    if (cands[0][1] > 22) return;
+    drag = cands[0][0]; camDrag = drag; drawCam(); c.setPointerCapture(e.pointerId); e.preventDefault(); notch = ''; camLoopStart();
   });
   c.addEventListener('pointermove', e=>{
     if (!drag) return; const [x, y, w, h] = pos(e), G = camGeom(w, h), v = Shop.voice;
     if (drag === 'a') v.a = +logX((x - G.x0)/G.segA, CAM_RANGE.a).toFixed(4);
-    if (drag === 'ds'){ const xa = G.x0 + G.segA*logU(v.a, CAM_RANGE.a); v.d = +logX((x - xa)/G.segD, CAM_RANGE.d).toFixed(3); v.s = +clamp((G.bot - y)/(G.bot - G.top), 0, 1).toFixed(2); }
+    if (drag === 'd'){ const xa = G.x0 + G.segA*logU(v.a, CAM_RANGE.a); v.d = +logX((x - xa)/G.segD, CAM_RANGE.d).toFixed(3); }
+    if (drag === 's') v.s = +clamp((G.bot - y)/(G.bot - G.top), 0, 1).toFixed(2);
     if (drag === 'r') v.r = +logX((x - G.relX)/G.segR, CAM_RANGE.r).toFixed(3);
     // 目盛りをまたぐたびに、カムの歯車の音（つまみを回している手ごたえ）
-    const nk = drag === 'a' ? 'a' + Math.round(logU(v.a, CAM_RANGE.a)*14) : drag === 'r' ? 'r' + Math.round(logU(v.r, CAM_RANGE.r)*14) : 'd' + Math.round(logU(v.d, CAM_RANGE.d)*14) + 's' + Math.round(v.s*10);
+    const nk = drag === 'a' ? 'a' + Math.round(logU(v.a, CAM_RANGE.a)*14) : drag === 'r' ? 'r' + Math.round(logU(v.r, CAM_RANGE.r)*14) : drag === 'd' ? 'd' + Math.round(logU(v.d, CAM_RANGE.d)*14) : 's' + Math.round(v.s*10);
     if (nk !== notch) { if (notch) Sound.sfx.ratchet(); notch = nk; }
     changed(false);
   });
-  const up = ()=>{ if (drag) { drag = null; camLoopStop(); } };   // いま鳴っている一音は最後まで鳴らす
+  const up = ()=>{ if (drag) { drag = null; camDrag = null; camLoopStop(); drawCam(); } };   // いま鳴っている一音は最後まで鳴らす
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 function drawMot(){
