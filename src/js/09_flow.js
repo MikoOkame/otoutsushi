@@ -149,7 +149,7 @@ function goResult(b, sc, pass, first, ex){
   countUp($('resPct'), pct(sc.rate), 900, v=>v + '%');
   countUp($('resScore'), ex.score, 1200, v=>v.toLocaleString('ja-JP'));
   $('resStars').innerHTML = [...stars(sc.rate)].map((c, i)=>`<i class="${c === '★' ? 'on' : ''}" style="animation-delay:${(0.55 + i*0.16).toFixed(2)}s">${c}</i>`).join('');
-  $('resBadges').innerHTML = `<span class="badge">最大コンボ <b>${ex.maxCombo}</b></span>` + (ex.full ? '<span class="badge fc">FULL COMBO</span>' : '') + (ex.best ? '<span class="badge nb">点の新記録</span>' : '');
+  $('resBadges').innerHTML = `<span class="badge">MAX COMBO <b>${ex.maxCombo}</b></span>` + (ex.full ? '<span class="badge fc">FULL COMBO</span>' : '') + (ex.best ? '<span class="badge nb">NEW RECORD</span>' : '');
   $('resCounts').innerHTML = ['perfect', 'good', 'ok', 'miss'].map(k=>`<div>${GRADE_LABEL[k]}<b>${sc.counts[k]}</b></div>`).join('');
   const n = BIRDS.filter(x=>save.joined[x.id]).length;
   $('resText').textContent = pass ? (first ? b.joined + '\n群れ：' + n + '羽' : '息の合った鳴き交わしだった。') : 'あと少し。七割合えば、' + b.name + 'は群れに加わる。';

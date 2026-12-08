@@ -11,9 +11,9 @@ const SCORE_PTS = {perfect:100, good:70, ok:40, miss:0};
 // ゲージ：ぴたりだけで続けると、およそ 1.4 節で満ちる（節の判定の数で割る。曲によって音の数がちがうので）
 const GAUGE_K = {perfect:1, good:0.6, ok:0.25, miss:-4}, GAUGE_PHRASES = 1.4;
 const JOIN_WIN = 0.12;   // 二本目の指が、今の音を押してからこれより早く、しかも次の音より今の音に近ければ、今の音をいっしょに押さえる
-const RATE_NAMES = [[0.9, 'みごと', 'joy'], [0.75, 'いいね', 'nod'], [0.5, 'まずまず', 'tilt'], [-1, 'いまひとつ', 'startle']];
+const RATE_NAMES = [[0.9, 'EXCELLENT', 'joy'], [0.75, 'GREAT', 'nod'], [0.5, 'NICE', 'tilt'], [-1, 'POOR', 'startle']];
 const GRADE_COL = {perfect:'#ecc97a', good:'#9fd98a', ok:'#f0c062', miss:'#e58a74'};
-const Play = {on:false, bird:null, st:null, t0:0, cur:null, voice:null, down:new Set(), pops:[], sparks:[], done:false, lastHeard:0, endAt:0,
+const Play = {fing:new Map(), keys:[], keyTol:0, on:false, bird:null, st:null, t0:0, cur:null, voice:null, down:new Set(), pops:[], sparks:[], done:false, lastHeard:0, endAt:0,
   score:0, shown:0, combo:0, maxCombo:0, gauge:0, armed:false, lastPerf:0};
 const lane = $('lane'), laneG = lane.getContext('2d', {alpha:false});
 const FONT = '"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif';
@@ -33,7 +33,7 @@ function startPlay(bird){
   for (const g of st.groups) g.sec = st.sections.find(s=>s.role === g.role && s.phrase === g.phrase);
   const judgments = st.groups.filter(g=>g.role === 'resp').length*2;
   Object.assign(Play, {on:true, bird, st, voice:cloneVoice(myVoice(bird)), cur:null, pops:[], sparks:[], done:false,
-    score:0, shown:0, combo:0, maxCombo:0, gauge:0, armed:false, lastPerf:0, told:{}, gaugeUnit:1/(GAUGE_PHRASES*judgments/st.phrases)});
+    score:0, shown:0, combo:0, maxCombo:0, gauge:0, armed:false, lastPerf:0, told:{}, fing:new Map(), gaugeUnit:1/(GAUGE_PHRASES*judgments/st.phrases)});
   Play.down.clear(); clearSing(stage.forest); clearSing(stage.mecha);
   Play.t0 = Sound.now() + 0.9;
   // 刻み（ぜんまいの音）。1小節目の前の刻みは、いつも鳴らす
@@ -48,7 +48,7 @@ function startPlay(bird){
   }
   Music.playAcc(st, Play.t0);   // 伴奏（締めの和音まで）
   Play.endAt = tOf(st.totalBeats + st.outroBeats) + 0.4;
-  layoutLane(); hudReset();
+  buildKeys(st); layoutLane(); hudReset();
 }
 function stopPlay(){
   Play.on = false; if (Play.cur && Play.cur.v) Sound.stop(Play.cur.v); Play.cur = null; Play.down.clear();
@@ -63,24 +63,36 @@ function candidate(th){
   for (const g of Play.st.groups){ if (g.role !== 'resp' || g.press) continue; const d = th - tOf(g.b0); if (Math.abs(d) < Math.abs(bd) && Math.abs(d) <= PRESS_WIN.catch) { best = g; bd = d; } }
   return best ? {g:best, d:bd} : null;
 }
-function press(perfT, key){
+function press(perfT, key, x){
   if (!Play.on || Play.done) return;
   key = key || 'api'; if (perfT == null) perfT = performance.now();
   Play.down.add(key);
-  const th = Sound.heard(perfT), c = Play.cur, cand = candidate(th);
+  const kx = keyAt(x); if (kx != null) Play.fing.set(key, kx);
+  const th = Sound.heard(perfT), c = Play.cur; let cand = candidate(th);
   if (c && c.holders.size && th - c.at < JOIN_WIN && (!cand || th - c.at < Math.abs(cand.d))) { c.holders.add(key); padState(); return; }
-  if (c) finishNote(perfT, true);
+  if (c){
+    // 弧の途中で押し直すと、その組は「とぎれた」。その押し直しを次の組の早押しには数えない（一回の押し直しで二つ落とさない）
+    const cg = c.g, cut = cg && cg.notes.length > 1 && !cg.release && th < tOf(cg.notes[cg.notes.length - 1].b) - 0.05;
+    finishNote(perfT, true); if (cut) cand = null;
+  }
+  // 弧の中の2音目以降を押し直した（前の指は離していてもいい）：それが次の組の「早すぎ」にしかならないなら、次の組には数えない
+  if (cand && Math.abs(cand.d) > PRESS_WIN.ok && Play.st.groups.some(g=>g.role === 'resp' && g.press && g.notes.length > 1 && g.notes.slice(1).some(n=>Math.abs(th - tOf(n.b)) < 0.1))) cand = null;
+  // 高さ：押した鍵が音符の鍵から大きく外れていたら当たりにしない（キーボードは高さを見ない）
+  if (cand && kx != null && Math.abs(kx - Play.keys.indexOf(cand.g.notes[0].midi)) > Play.keyTol){
+    Play.pops.push({text:'WRONG KEY', grade:'miss', midi:cand.g.notes[0].midi, ms:null, kind:'press', t:performance.now()});
+    flashKey(kx); cand = null;
+  }
   const startT = Sound.now() + 0.004;
   if (cand){
     const g = cand.g, grade = gradePress(cand.d); g.press = {dt:cand.d, grade, at:th};
     const v = Sound.start('mecha', Play.voice, g.notes[0].midi, startT, g.vel);
     for (let i = 1; i < g.notes.length; i++) Sound.glide(v, g.notes[i].midi, Math.max(startT, tOf(g.notes[i].b)));   // 弧の中の音は、拍どおりに高さを変える
     Play.cur = {g, v, at:th, holders:new Set([key])}; g.held = true;
-    judge(g, grade, cand.d, g.notes[0].midi, grade === 'miss' ? (cand.d < 0 ? 'はやい' : 'おそい') : GRADE_LABEL[grade], 'press');
+    judge(g, grade, cand.d, g.notes[0].midi, grade === 'miss' ? (cand.d < 0 ? 'EARLY' : 'LATE') : GRADE_LABEL[grade], 'press');
   } else {
     // どの音にも当たらない空押し：鳴らすだけで、点は動かない
     let near = null, nd = 1e9; for (const g of Play.st.groups){ if (g.role !== 'resp') continue; const d = Math.abs(tOf(g.b0) - th); if (d < nd) { nd = d; near = g; } }
-    const v = Sound.start('mecha', Play.voice, near ? near.notes[0].midi : 72, startT, 70);
+    const v = Sound.start('mecha', Play.voice, kx != null ? Play.keys[kx] : near ? near.notes[0].midi : 72, startT, 70);
     Play.cur = {g:null, v, at:th, holders:new Set([key])};
   }
   stage.mecha.holdSing = true;
@@ -88,7 +100,7 @@ function press(perfT, key){
 }
 function release(perfT, key){
   key = key || 'api'; if (perfT == null) perfT = performance.now();
-  Play.down.delete(key);
+  Play.down.delete(key); Play.fing.delete(key);
   const c = Play.cur;
   if (c && c.holders.has(key)){ c.holders.delete(key); if (!c.holders.size) finishNote(perfT, false); }
   padState();
@@ -101,21 +113,21 @@ function finishNote(perfT, byNext){
   const g = c.g; if (!g || g.release) return;
   g.held = false;
   const lastStart = tOf(g.notes[g.notes.length - 1].b);
-  if (g.notes.length > 1 && th < lastStart - 0.05){ g.release = {dt:th - tOf(g.bEnd), grade:'miss', at:th, cut:true}; judge(g, 'miss', null, g.notes[0].midi, 'とぎれた'); return; }
+  if (g.notes.length > 1 && th < lastStart - 0.05){ g.release = {dt:th - tOf(g.bEnd), grade:'miss', at:th, cut:true}; judge(g, 'miss', null, g.notes[0].midi, 'SLIDE BREAK'); return; }
   const dt = th - tOf(g.bEnd), grade = gradeRelease(dt, tOf(g.bEnd) - tOf(g.b0));
   g.release = {dt, grade, at:th};
-  judge(g, grade, dt, g.notes[g.notes.length - 1].midi, grade === 'miss' ? (dt < 0 ? 'みじかい' : 'ながい') : GRADE_LABEL[grade], 'release');
+  judge(g, grade, dt, g.notes[g.notes.length - 1].midi, grade === 'miss' ? (dt < 0 ? 'SHORT' : 'LONG') : GRADE_LABEL[grade], 'release');
 }
 // 判定ひとつぶん：つながり・点・ゲージ・文字・火花
 function judge(g, grade, dt, midi, label, kind){
   const sec = g.sec;
-  if (grade === 'miss'){ if (Play.combo >= 10) banner('つながりが切れた', '', 'cut'); Play.combo = 0; }
-  else { Play.combo++; Play.maxCombo = Math.max(Play.maxCombo, Play.combo); bump('hudCombo'); if (Play.combo%25 === 0) banner(Play.combo + ' コンボ', '', 'combo'); }
+  if (grade === 'miss'){ if (Play.combo >= 10) banner('COMBO BREAK', '', 'cut'); Play.combo = 0; }
+  else { Play.combo++; Play.maxCombo = Math.max(Play.maxCombo, Play.combo); bump('hudCombo'); if (Play.combo%25 === 0) banner(Play.combo + ' COMBO', '', 'combo'); }
   const mult = (1 + Math.min(Play.combo, 40)*0.0125)*(sec.harm ? 2 : 1)*(sec.memory ? 1.5 : 1);
   Play.score += Math.round(SCORE_PTS[grade]*mult);
   if (!sec.harm && !Play.armed){
     Play.gauge = clamp(Play.gauge + GAUGE_K[grade]*Play.gaugeUnit, 0, 1);
-    if (Play.gauge >= 1){ Play.armed = true; Sound.sfx.ready(); banner('ハモりの準備ができた', '次の節で、' + Play.bird.name + 'が声を重ねる', 'harm'); }
+    if (Play.gauge >= 1){ Play.armed = true; Sound.sfx.ready(); banner('HARMONY READY', '次の節で、' + Play.bird.name + 'が声を重ねる', 'harm'); }
   }
   Play.pops.push({text:label, grade, midi, ms:dt == null ? null : Math.round(dt*1000), kind, t:performance.now()});
   if (grade !== 'miss') spark(midi, grade);
@@ -126,14 +138,14 @@ function sweep(th){
     if (g.role !== 'resp') continue;
     if (!g.press && th > tOf(g.b0) + PRESS_WIN.catch){
       g.press = {dt:null, grade:'miss', at:th, none:true}; g.release = {dt:null, grade:'miss', at:th, none:true};
-      judge(g, 'miss', null, g.notes[0].midi, 'ぬけた');
+      judge(g, 'miss', null, g.notes[0].midi, 'MISS');
     }
     const c = Play.cur;
     if (g.press && !g.release && c && c.g === g && th > tOf(g.bEnd) + LATE_HOLD){
       g.release = {dt:th - tOf(g.bEnd), grade:'miss', at:th, late:true}; g.held = false;
       if (c.v) Sound.stop(c.v); c.v = null; c.g = null;   // 指はまだ置いたまま：離したときに何もしないよう、押している名前は残す
       stage.mecha.holdSing = false; stage.mecha.singUntil = th + 0.3;
-      judge(g, 'miss', g.release.dt, g.notes[g.notes.length - 1].midi, 'ながい');
+      judge(g, 'miss', g.release.dt, g.notes[g.notes.length - 1].midi, 'LONG');
     }
   }
 }
@@ -153,7 +165,7 @@ function applyHarm(sec){
     Sound.at(tOf(g.b0) - 0.08, ()=>Sound.phrase('bird', B.voice, g.notes.map(n=>({midi:n.harm, t:tOf(n.b)})), tOf(g.bEnd), Math.max(30, g.vel - 12)));
     singAt(stage.forest, tOf(g.b0), tOf(g.bEnd));
   }
-  banner('ハモり　点 ×2', 'こんどの返しに、' + B.name + 'が声を重ねる', 'harm');
+  banner('HARMONY ×2', 'こんどの返しに、' + B.name + 'が声を重ねる', 'harm');
 }
 function ratePhrase(sec){
   sec.rated = true;
@@ -196,7 +208,7 @@ function bindPlayInput(){
   playEl.addEventListener('touchstart', e=>{
     if (offPlay(e)) return;
     e.preventDefault(); const t = evT(e);
-    for (const tc of e.changedTouches){ ripple(tc.clientX, tc.clientY); press(t, 't' + tc.identifier); }
+    for (const tc of e.changedTouches){ ripple(tc.clientX, tc.clientY); press(t, 't' + tc.identifier, tc.clientX); }
   }, {passive:false});
   const tEnd = e=>{
     let hit = false; const t = evT(e);
@@ -204,11 +216,15 @@ function bindPlayInput(){
     if (hit && e.cancelable) e.preventDefault();
   };
   addEventListener('touchend', tEnd, {passive:false}); addEventListener('touchcancel', tEnd, {passive:false});
-  playEl.addEventListener('touchmove', e=>{ if (Play.on && screen === 'play' && e.cancelable) e.preventDefault(); }, {passive:false});
+  playEl.addEventListener('touchmove', e=>{
+    if (!Play.on || screen !== 'play') return; if (e.cancelable) e.preventDefault();
+    for (const tc of e.changedTouches){ const k = 't' + tc.identifier; if (Play.down.has(k)) { const i = keyAt(tc.clientX); if (i != null) Play.fing.set(k, i); } }   // 滑らせた指の鍵を光らせる（判定には使わない）
+  }, {passive:false});
   playEl.addEventListener('pointerdown', e=>{
     if (e.pointerType === 'touch' || offPlay(e) || e.button > 0) return;
-    e.preventDefault(); ripple(e.clientX, e.clientY); press(evT(e), 'p' + e.pointerId);
+    e.preventDefault(); ripple(e.clientX, e.clientY); press(evT(e), 'p' + e.pointerId, e.clientX);
   });
+  addEventListener('pointermove', e=>{ const k = 'p' + e.pointerId; if (e.pointerType !== 'touch' && Play.down.has(k)) { const i = keyAt(e.clientX); if (i != null) Play.fing.set(k, i); } });
   const pEnd = e=>{ if (e.pointerType === 'touch') return; const k = 'p' + e.pointerId; if (Play.down.has(k)) release(evT(e), k); };
   addEventListener('pointerup', pEnd); addEventListener('pointercancel', pEnd);
   addEventListener('keydown', e=>{
@@ -257,7 +273,7 @@ function updateHud(th){
   setHud('gaugeFill', Play.gauge.toFixed(3), '--g');
   const harmNow = st.sections.some(s=>s.harm && th >= tOf(s.b0) - 0.05 && th <= tOf(s.b1)), harmNext = st.sections.some(s=>s.harm && th < tOf(s.b0) - 0.05);
   setHud('gauge', harmNow ? 'harm' : Play.armed || harmNext ? 'armed' : '', 'class');
-  setHud('gaugeLabel', harmNow ? 'ハモり中 ×2' : harmNext ? 'ハモり 次の返しで' : Play.armed ? 'ハモり 準備よし' : 'ハモり');
+  setHud('gaugeLabel', harmNow ? 'HARMONY ×2' : harmNext ? 'HARMONY NEXT' : Play.armed ? 'HARMONY READY' : 'HARMONY');
 }
 
 /* ---- 譜面の絵（ピアノロール。不透明な地に描く） ---- */
@@ -285,7 +301,7 @@ function drawLane(th){
     g.fillRect(L, top, R - L, bot - top);
     if (x0 > KEYW){ g.fillStyle = call ? hexA(B.color, 0.45) : 'rgba(236,201,122,.45)'; g.fillRect(Math.round(x0), top - 6, 1, bot - top + 6); }
     let label = call ? B.name + 'の番' : 'まねる番';
-    if (!call && s.harm) label += '　ハモり ×2'; if (!call && s.memory) label += '　そらで ×1.5';
+    if (!call && s.harm) label += '　HARMONY ×2'; if (!call && s.memory) label += '　MEMORY ×1.5';
     g.font = '700 11px ' + FONT; g.textAlign = 'left'; const tw = g.measureText(label).width;
     const lx = Math.min(Math.max(KEYW + 6, x0 + 6), x1 - tw - 6);   // 左端に貼りつき、区切りの終わりといっしょに去る
     if (lx >= KEYW + 4){ g.fillStyle = call ? B.color : s.memory ? '#a9c4ee' : '#ecc97a'; g.fillText(label, lx, 15); }
@@ -339,6 +355,20 @@ function drawLane(th){
     if (gr.notes.length > 1){
       const a = gr.notes[0], z = gr.notes[gr.notes.length - 1], ax = X(tOf(a.b)) + 4, zx = X(tOf(z.b)) + 8, ay = rowY(Math.max(...gr.notes.map(n=>n.midi))) - 4;
       g.strokeStyle = call ? base : INK; g.lineWidth = 1.6; g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo((ax + zx)/2, ay - 12, zx, ay); g.stroke();
+      // 滑らせる：高さの変わる弧は、音符どうしを帯でつなぎ、向きの矢じりと SLIDE の字を付ける（離さずに次の鍵へ）
+      if (!call && gr.slur && gr.notes.some(n=>n.midi !== a.midi)){
+        g.strokeStyle = missed ? '#58564e' : judged ? '#f3d58e' : '#ecd9ab'; g.fillStyle = g.strokeStyle; g.lineWidth = Math.max(2.5, nh*0.38); g.lineCap = 'round';
+        for (let i = 0; i < gr.notes.length - 1; i++){
+          const p = gr.notes[i], q = gr.notes[i + 1]; if (p.midi === q.midi) continue;
+          const x1 = X(tOf(q.b)) - 5, y1 = rowY(p.midi) + rh/2, x2 = X(tOf(q.b)) + 5, y2 = rowY(q.midi) + rh/2;
+          g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+          const up = q.midi > p.midi, cx = X(tOf(q.b)), cy = (y1 + y2)/2;   // 矢じり（上へ／下へ）
+          g.beginPath(); g.moveTo(cx - 4, cy + (up ? 3 : -3)); g.lineTo(cx, cy + (up ? -3 : 3)); g.lineTo(cx + 4, cy + (up ? 3 : -3)); g.lineWidth = 1.6; g.strokeStyle = INK; g.stroke();
+          g.lineWidth = Math.max(2.5, nh*0.38); g.strokeStyle = g.fillStyle;
+        }
+        g.lineCap = 'butt';
+        g.font = '800 9px ' + FONT; g.textAlign = 'left'; g.fillStyle = '#ecc97a'; g.fillText('SLIDE', ax - 2, ay - 9);
+      }
     }
     g.globalAlpha = 1;
   }
@@ -366,7 +396,7 @@ function drawLane(th){
     g.save(); g.translate(xHit + 14, y); g.scale(sc, sc);
     g.font = '800 14px ' + FONT; g.textAlign = 'left'; g.fillStyle = GRADE_COL[p.grade]; g.fillText(p.text, 0, 0);
     if (p.ms != null && p.grade !== 'miss'){
-      const a = Math.abs(p.ms), word = a < 10 ? 'ちょうど' : p.kind === 'release' ? (p.ms < 0 ? 'みじかめ ' : 'ながめ ') + a + 'ms' : (p.ms < 0 ? 'はやめ ' : 'おそめ ') + a + 'ms';
+      const a = Math.abs(p.ms), word = a < 10 ? 'JUST' : p.kind === 'release' ? (p.ms < 0 ? 'SHORT ' : 'LONG ') + a + 'ms' : (p.ms < 0 ? 'EARLY ' : 'LATE ') + a + 'ms';
       g.font = '600 10px ' + FONT; g.fillStyle = 'rgba(246,240,228,.72)'; g.fillText(word, 0, 12);
     }
     g.restore();
@@ -383,10 +413,46 @@ function drawLane(th){
 function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
 
+/* ---- 押す鍵（音の高さで左右に並べる。低い音が左） ----
+   高さの判定はゆるい：鍵の数の 1/4（切り捨て）までのずれは当たりにする。2つしかない曲は、左右を取り違えたときだけ外れ。 */
+const KEY_NAME = ['ド', 'ド♯', 'レ', 'レ♯', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ソ♯', 'ラ', 'ラ♯', 'シ'];
+const keysEl = $('keys');
+function buildKeys(st){
+  Play.keys = [...new Set(st.groups.filter(g=>g.role === 'resp').flatMap(g=>g.notes.map(n=>n.midi)))].sort((a, b)=>a - b);
+  Play.keyTol = Math.floor(Play.keys.length/4);
+  keysEl.innerHTML = ''; Play.keyEls = Play.keys.map(m=>{ const k = el('div', 'key' + (isBlack(m) ? ' blk' : '')); k.innerHTML = '<i></i><span>' + KEY_NAME[m%12] + '</span>'; keysEl.appendChild(k); return k; });
+  Play.keyCls = [];
+}
+function keyAt(x){
+  if (x == null || !Play.keys.length) return null;
+  const r = keysEl.getBoundingClientRect(); if (r.width <= 0) return null;
+  return clamp(Math.floor((x - r.left)/r.width*Play.keys.length), 0, Play.keys.length - 1);
+}
+function flashKey(i){ const k = Play.keyEls && Play.keyEls[i]; if (k && k.animate) k.animate([{background:'#7a3328'}, {background:''}], {duration:300}); }
+function updateKeys(th){
+  const n = Play.keys.length, cls = new Array(n).fill(''), idx = m=>Play.keys.indexOf(m), st = Play.st;
+  const add = (i, c)=>{ if (i >= 0 && !cls[i].includes(c)) cls[i] += ' ' + c; };
+  const c = Play.cur;
+  if (c && c.g && c.g.held){
+    // 押している組：いまの音の鍵と、次に滑らせる先の鍵
+    const ns = c.g.notes; let i = 0; while (i < ns.length - 1 && th >= tOf(ns[i + 1].b) - 0.02) i++;
+    add(idx(ns[i].midi), 'want'); if (i < ns.length - 1 && ns[i + 1].midi !== ns[i].midi) add(idx(ns[i + 1].midi), 'slide');
+  } else {
+    // 次に押す組（1.4秒前から。そらでの節は出さない）
+    const g = st.groups.find(g=>g.role === 'resp' && !g.press && tOf(g.b0) > th - PRESS_WIN.catch);
+    if (g && tOf(g.b0) - th < 1.4 && !g.sec.memory){
+      add(idx(g.notes[0].midi), 'next');
+      g.notes.slice(1).forEach(n=>{ if (n.midi !== g.notes[0].midi) add(idx(n.midi), 'then'); });
+    }
+  }
+  for (const i of Play.fing.values()) add(i, 'on');
+  for (let i = 0; i < n; i++){ const v = 'key' + (isBlack(Play.keys[i]) ? ' blk' : '') + cls[i]; if (Play.keyCls[i] !== v) { Play.keyCls[i] = v; Play.keyEls[i].className = v; } }
+}
+
 function tickPlay(){
   if (!Play.on) return;
   const th = Sound.heard(performance.now()); Play.lastHeard = th;
   sweep(th); flow(th);
-  drawLane(th); updateHud(th);
+  drawLane(th); updateHud(th); updateKeys(th);
   if (th > Play.endAt && !Play.done){ Play.done = true; if (Play.cur) finishNote(performance.now(), false); finishPlay(); }
 }

@@ -123,7 +123,7 @@ const PTS = {perfect:1, good:0.7, ok:0.4, miss:0};
 function relWin(dur){ return {perfect:Math.max(0.06, dur*0.07), good:Math.max(0.12, dur*0.14)}; }
 function gradePress(dt){ const a = Math.abs(dt); return a <= PRESS_WIN.perfect ? 'perfect' : a <= PRESS_WIN.good ? 'good' : a <= PRESS_WIN.ok ? 'ok' : 'miss'; }
 function gradeRelease(dt, dur){ const w = relWin(dur), a = Math.abs(dt); return a <= w.perfect ? 'perfect' : a <= w.good ? 'good' : 'miss'; }
-const GRADE_LABEL = {perfect:'ぴたり', good:'よし', ok:'おしい', miss:'ずれ'};
+const GRADE_LABEL = {perfect:'PERFECT', good:'GOOD', ok:'OK', miss:'MISS'};
 // 記録の表示：位置は「小節:拍:刻み」、長さは「拍:刻み」（4分音符＝480）
 const pad = (n, k)=>String(n).padStart(k, '0');
 function posStr(b, song){ const T = Math.round(b*TICKS), per = song.beats*TICKS, bar = Math.floor(T/per) + 1, r = T - (bar - 1)*per, beat = Math.floor(r/TICKS) + 1, tick = r - (beat - 1)*TICKS; return pad(bar, 3) + ':' + beat + ':' + pad(tick, 3); }
