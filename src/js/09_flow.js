@@ -81,7 +81,7 @@ function goMeet(b){
   Sound.init(); Sound.stopAll();
   const song = SONGS[b.song], my = ++meetGen;
   $('meetName').textContent = b.name; $('meetSong').textContent = song.title + '　／　' + SHORT[b.song];
-  $('meetText').textContent = b.meet; $('meetNote').textContent = song.note;
+  $('meetText').textContent = b.meet;
   show('meet'); setBand(0.7); Music.scene('meet');
   setView({band:0.7, at:0.58, hw:0.85, hv:0.34, cx:0, cy:0.16, sway:0.04});
   $('btnMeetGo').disabled = true; $('btnMeetListen').disabled = true;
@@ -151,7 +151,7 @@ function goResult(b, sc, pass, first, ex){
   $('resBadges').innerHTML = `<span class="badge">MAX COMBO <b>${ex.maxCombo}</b></span>` + (ex.full ? '<span class="badge fc">FULL COMBO</span>' : '') + (ex.best ? '<span class="badge nb">NEW RECORD</span>' : '');
   $('resCounts').innerHTML = ['perfect', 'good', 'ok', 'miss'].map(k=>`<div>${GRADE_LABEL[k]}<b>${sc.counts[k]}</b></div>`).join('');
   const n = BIRDS.filter(x=>save.joined[x.id]).length;
-  $('resText').textContent = pass ? (first ? b.joined + '\n群れ：' + n + '羽' : '息の合った鳴き交わしだった。') : 'あと少し。七割合えば、' + b.name + 'は群れに加わる。';
+  $('resText').textContent = pass ? (first ? b.joined + '\n群れ：' + n + '羽' : '息の合った鳴き交わしだった。') : 'あと少し。';
   $('resTable').innerHTML = eventTable();
   $('resLog').open = false;
   const btns = $('resBtns'); btns.innerHTML = '';

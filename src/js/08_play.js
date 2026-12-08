@@ -127,7 +127,7 @@ function judge(g, grade, dt, midi, label, kind){
   Play.score += Math.round(SCORE_PTS[grade]*mult);
   if (!sec.harm && !Play.armed){
     Play.gauge = clamp(Play.gauge + GAUGE_K[grade]*Play.gaugeUnit, 0, 1);
-    if (Play.gauge >= 1){ Play.armed = true; Sound.sfx.ready(); banner('HARMONY READY', '次の節で、' + Play.bird.name + 'が声を重ねる', 'harm'); }
+    if (Play.gauge >= 1){ Play.armed = true; Sound.sfx.ready(); banner('HARMONY READY', '', 'harm'); }
   }
   Play.pops.push({text:label, grade, midi, ms:dt == null ? null : Math.round(dt*1000), kind, t:performance.now()});
   if (grade !== 'miss') spark(midi, grade);
@@ -188,7 +188,7 @@ function flow(th){
     // ハモりの間はゲージが減っていき、終わると空になる
     if (s.harm && th >= tOf(s.b0) - 0.05 && th <= tOf(s.b1) + 0.3) Play.gauge = clamp(1 - (th - tOf(s.b0))/(tOf(s.b1) - tOf(s.b0)), 0, 1);
     // そらで：その節の呼びが始まったら知らせる
-    if (s.memory && !Play.told.memory){ const call = st.sections.find(x=>x.role === 'call' && x.phrase === s.phrase); if (th >= tOf(call.b0)) { Play.told.memory = true; banner('最後は、そらで返す', '音符が線の手前で消える　点 ×1.5', 'memory'); } }
+    if (s.memory && !Play.told.memory){ const call = st.sections.find(x=>x.role === 'call' && x.phrase === s.phrase); if (th >= tOf(call.b0)) { Play.told.memory = true; banner('MEMORY ×1.5', '最後の節は、音符が途中で消える', 'memory'); } }
     if (!s.rated && th >= tOf(s.b0)){
       const gs = st.groups.filter(g=>g.sec === s);
       if (gs.every(g=>g.release) || th > tOf(s.b1) + LATE_HOLD + 0.05) ratePhrase(s);
