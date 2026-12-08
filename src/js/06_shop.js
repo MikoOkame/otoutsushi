@@ -178,7 +178,7 @@ function selectPart(p, quiet){
   if (p === 'cam'){
     pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>棒をつかんで動かす。つかんでいるあいだ鳴りつづける</small></div>
       <canvas class="scope" id="scCam"></canvas>
-      <div class="reads"><div id="phA">立ち上がり<b id="rdA"></b></div><div id="phD">下がり<b id="rdD"></b></div><div id="phS">保ち<b id="rdS"></b></div><div id="phR">余韻<b id="rdR"></b></div></div>
+      <div class="reads"><div id="phA">ATTACK<b id="rdA"></b></div><div id="phD">DECAY<b id="rdD"></b></div><div id="phS">SUSTAIN<b id="rdS"></b></div><div id="phR">RELEASE<b id="rdR"></b></div></div>
       <div class="camBtns"><button class="cbtn" id="btnCamMe">▶ 自分の一音</button><button class="cbtn" id="btnCamModel">▶ お手本の一音</button></div></div>`;
     bindCam($('scCam'));
     $('btnCamMe').addEventListener('click', ()=>{ camLoopStop(); camNote('me'); });
