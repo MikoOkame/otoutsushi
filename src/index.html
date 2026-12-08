@@ -281,6 +281,12 @@ details.log summary::-webkit-details-marker{display:none}
 #keys .key.on{background:#d9b968;border-color:#fff3cf;color:#1d1a10;transform:translateY(2px)}
 @keyframes slideNudge{to{transform:translateY(5px)}}
 #padHint{text-align:center}
+.reads>div{transition:background .08s,color .08s;border-radius:8px}
+.reads>div.on{background:#4a4028;color:#fffaf0}
+.camBtns{display:flex;gap:8px;margin-top:8px}
+.cbtn{flex:1;padding:9px 6px;border-radius:12px;border:1px solid rgba(236,201,122,.5);background:#1c2824;color:var(--ink);font:700 12px/1 var(--goth)}
+.cbtn:disabled{opacity:.35}
+.cbtn:active{transform:scale(.97);background:#4a4028}
 #playScore b{display:block;font:800 19px/1.1 var(--goth);letter-spacing:.02em}
 /* 結果 */
 .stars i{display:inline-block;font-style:normal;color:var(--faint);animation:starPop .55s cubic-bezier(.2,1.6,.4,1) both}

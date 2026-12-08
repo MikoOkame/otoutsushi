@@ -154,6 +154,7 @@ function animateCut(dt){
   for (let i = folds*2 - 1; i >= 0; i--){ const y = top + h*i/(folds*2), x = i%2 ? 177 : 172; d += ` L${x} ${y.toFixed(1)}`; }
   C.skin.setAttribute('d', d + 'Z'); C.foot.setAttribute('y', foot);
   $('cutRod').setAttribute('d', `M220 84 L166 ${(foot + 4).toFixed(1)}`);
+  if (Shop.sel === 'cam' && Shop.pv && $('scCam') && Sound.ctx){ const e2 = Sound.ctx.currentTime - Shop.pv.t0; if (e2 < CAM_HOLD + Shop.pv.r + 0.1) drawCam(); else if (!Shop.pvEnd || Shop.pvEnd !== Shop.pv) { Shop.pvEnd = Shop.pv; drawCam(); } }
   Shop.camAng += dt*(sounding ? 260 : 18); C.camRot.setAttribute('transform', `translate(220,98) rotate(${(Shop.camAng%360).toFixed(1)})`);
   const motorOn = v.lfo.to !== 'none' && Shop.bird.parts.includes('motor');
   Shop.motAng += dt*(motorOn ? 360*Math.min(v.lfo.rate, 8)*0.5 : 0); C.motRot.setAttribute('transform', `translate(267,62) rotate(${(Shop.motAng%360).toFixed(1)})`);
@@ -161,7 +162,7 @@ function animateCut(dt){
 
 /* ---- 部品ごとの板 ---- */
 function selectPart(p, quiet){
-  Shop.sel = p; if (!quiet) Sound.sfx.tap(); drawCutStatic(); syncTabs();
+  camLoopStop(); Shop.sel = p; if (!quiet) Sound.sfx.tap(); drawCutStatic(); syncTabs();
   const pane = $('partPane'), B = Shop.bird, open = B.parts.includes(p);
   pane.classList.remove('swap'); void pane.offsetWidth; pane.classList.add('swap');
   if (!open){
@@ -175,10 +176,13 @@ function selectPart(p, quiet){
     pane.querySelectorAll('.shape').forEach(b=>b.addEventListener('click', ()=>{ Shop.voice.wave = b.dataset.w; changed(true); }));
   }
   if (p === 'cam'){
-    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>丸い点を動かす</small></div>
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>点をつかむと鳴りつづける。動かしながら聞く</small></div>
       <canvas class="scope" id="scCam"></canvas>
-      <div class="reads"><div>立ち上がり<b id="rdA"></b></div><div>下がり<b id="rdD"></b></div><div>保ち<b id="rdS"></b></div><div>余韻<b id="rdR"></b></div></div></div>`;
+      <div class="reads"><div id="phA">立ち上がり<b id="rdA"></b></div><div id="phD">下がり<b id="rdD"></b></div><div id="phS">保ち<b id="rdS"></b></div><div id="phR">余韻<b id="rdR"></b></div></div>
+      <div class="camBtns"><button class="cbtn" id="btnCamMe">▶ 自分の一音</button><button class="cbtn" id="btnCamModel">▶ お手本の一音</button></div></div>`;
     bindCam($('scCam'));
+    $('btnCamMe').addEventListener('click', ()=>{ camLoopStop(); camNote('me'); });
+    $('btnCamModel').addEventListener('click', ()=>{ if (!Shop.heard) return; camLoopStop(); camNote('model'); });
   }
   if (p === 'motor'){
     pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.motor}<small>ケーブルの差し先</small></div>
@@ -198,7 +202,7 @@ function changed(play){ persist(); drawCutStatic(); refreshPane(); refreshSim();
 function refreshPane(){
   const v = Shop.voice;
   if (Shop.sel === 'osc' && $('scOsc')) { $('partPane').querySelectorAll('.shape').forEach(b=>b.classList.toggle('on', b.dataset.w === v.wave)); drawOsc(); }
-  if (Shop.sel === 'cam' && $('scCam')) { $('rdA').textContent = fmtSec(v.a); $('rdD').textContent = fmtSec(v.d); $('rdS').textContent = pct(v.s) + '%'; $('rdR').textContent = fmtSec(v.r); drawCam(); }
+  if (Shop.sel === 'cam' && $('scCam')) { $('btnCamModel').disabled = !Shop.heard; $('rdA').textContent = fmtSec(v.a); $('rdD').textContent = fmtSec(v.d); $('rdS').textContent = pct(v.s) + '%'; $('rdR').textContent = fmtSec(v.r); drawCam(); }
   if (Shop.sel === 'motor' && $('scMot')){
     $('partPane').querySelectorAll('.jack').forEach(b=>b.classList.toggle('on', b.dataset.k === v.lfo.to));
     const rr = $('rgRate'), rd = $('rgDepth'), off = v.lfo.to === 'none';
@@ -264,25 +268,45 @@ function drawCam(){
   const P = shape(v, INK, false, true);
   for (const [x, y] of [[P.xa, G.top], [P.xd, P.ys], [P.xr, G.bot]]){ g.fillStyle = '#101816'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI*2); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 2; g.stroke(); g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, 3, 0, Math.PI*2); g.fill(); }
   legend(g, w, show, true);
+  // 鳴っている一音が、いまカムのどこにいるか（光の点と縦線）。区間の名前も光らせる
+  let ph = '';
+  const pv = Shop.pv, e = pv && Sound.ctx ? Sound.ctx.currentTime - pv.t0 : -1;
+  if (pv && e >= 0 && e <= CAM_HOLD + pv.r && (pv.who === 'me' || show)){
+    const Q = camPts(pv, G), H = CAM_HOLD, lvlAt = t=>t < pv.a ? t/pv.a : t < pv.a + pv.d ? 1 - (1 - pv.s)*(t - pv.a)/pv.d : pv.s;
+    let x, lv;
+    if (e < H){
+      lv = lvlAt(e);
+      if (e < pv.a) { x = G.x0 + (Q.xa - G.x0)*e/pv.a; ph = 'A'; }
+      else if (e < pv.a + pv.d) { x = Q.xa + (Q.xd - Q.xa)*(e - pv.a)/pv.d; ph = 'D'; }
+      else { x = Q.xd + (G.relX - Q.xd)*clamp((e - pv.a - pv.d)/Math.max(0.05, H - pv.a - pv.d), 0, 1); ph = 'S'; }
+    } else { const u = (e - H)/pv.r; lv = lvlAt(H)*(1 - u); x = G.relX + (Q.xr - G.relX)*u; ph = 'R'; }
+    const y = G.bot - (G.bot - G.top)*lv, col = pv.who === 'me' ? '#fff3cf' : GOLD;
+    g.fillStyle = col; g.fillRect(Math.round(x), G.top - 4, 1.5, G.bot - G.top + 4);
+    g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI*2); g.fill(); g.strokeStyle = '#101816'; g.lineWidth = 1.5; g.stroke();
+  }
+  for (const k of ['A', 'D', 'S', 'R']){ const el2 = $('ph' + k); if (el2) el2.classList.toggle('on', ph === k || false); }
 }
 function bindCam(c){
-  let drag = null;
+  let drag = null, notch = '';
   const pos = e=>{ const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r.width, +c.dataset.h || 124]; };
   c.style.touchAction = 'none';
   c.addEventListener('pointerdown', e=>{
     const [x, y, w, h] = pos(e), G = camGeom(w, h), P = camPts(Shop.voice, G);
     const cands = [['a', P.xa, G.top], ['ds', P.xd, P.ys], ['r', P.xr, G.bot]].map(([k, px, py])=>[k, Math.hypot(px - x, py - y)]).sort((p, q)=>p[1] - q[1]);
     if (cands[0][1] > 34) return;
-    drag = cands[0][0]; c.setPointerCapture(e.pointerId); e.preventDefault();
+    drag = cands[0][0]; c.setPointerCapture(e.pointerId); e.preventDefault(); notch = ''; camLoopStart();
   });
   c.addEventListener('pointermove', e=>{
     if (!drag) return; const [x, y, w, h] = pos(e), G = camGeom(w, h), v = Shop.voice;
     if (drag === 'a') v.a = +logX((x - G.x0)/G.segA, CAM_RANGE.a).toFixed(4);
     if (drag === 'ds'){ const xa = G.x0 + G.segA*logU(v.a, CAM_RANGE.a); v.d = +logX((x - xa)/G.segD, CAM_RANGE.d).toFixed(3); v.s = +clamp((G.bot - y)/(G.bot - G.top), 0, 1).toFixed(2); }
     if (drag === 'r') v.r = +logX((x - G.relX)/G.segR, CAM_RANGE.r).toFixed(3);
+    // 目盛りをまたぐたびに、カムの歯車の音（つまみを回している手ごたえ）
+    const nk = drag === 'a' ? 'a' + Math.round(logU(v.a, CAM_RANGE.a)*14) : drag === 'r' ? 'r' + Math.round(logU(v.r, CAM_RANGE.r)*14) : 'd' + Math.round(logU(v.d, CAM_RANGE.d)*14) + 's' + Math.round(v.s*10);
+    if (nk !== notch) { if (notch) Sound.sfx.ratchet(); notch = nk; }
     changed(false);
   });
-  const up = ()=>{ if (drag) { drag = null; Sound.sfx.ratchet(); previewNote(); } };
+  const up = ()=>{ if (drag) { drag = null; camLoopStop(); } };   // いま鳴っている一音は最後まで鳴らす
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 function drawMot(){
@@ -312,6 +336,20 @@ function refreshSim(){
   $('btnToPlay').disabled = !(show && ok);
   if (show && ok && !save.matched[Shop.bird.id]) { save.matched[Shop.bird.id] = true; persist(); toast('声が似てきた。鳴き交わしに進める'); }
 }
+
+/* ---- カムの試し鳴らし ----
+   一音を CAM_HOLD 秒押して離す。点をつかんでいるあいだは、これをくり返す（つまみを回しながら聞くように）。
+   声の設定は鳴らし始めに読むので、動かした分は次の一音から聞こえる。 */
+const CAM_HOLD = 0.7;
+function camNote(who){
+  const song = SONGS[Shop.bird.song], n = parsePhrase(song.phrases[0], song).notes[0], model = who === 'model', V = model ? Shop.bird.voice : Shop.voice;
+  Sound.init(); const t = Sound.now() + 0.03, v = Sound.start(model ? 'bird' : 'mecha', V, n.midi, t, n.vel); Sound.stop(v, t + CAM_HOLD);
+  Shop.pv = {who, t0:t, a:Math.max(V.a, 0.002), d:Math.max(V.d, 0.005), s:V.s, r:Math.max(V.r, 0.01)};
+  singAt(model ? stage.forest : stage.mecha, t, t + CAM_HOLD); Music.duck(CAM_HOLD + Shop.pv.r + 0.4);
+  return CAM_HOLD + Shop.pv.r;
+}
+function camLoopStart(){ camLoopStop(); const cyc = ()=>{ const len = camNote('me'); Shop.loopT = setTimeout(cyc, (len + 0.25)*1000); }; cyc(); }
+function camLoopStop(){ clearTimeout(Shop.loopT); Shop.loopT = null; }
 
 /* ---- 聞く ---- */
 let hearGen = 0;
