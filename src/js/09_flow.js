@@ -63,10 +63,10 @@ function renderForest(){
     btn.addEventListener('click', ()=>{ Sound.sfx.tap(); goMeet(b); });
     list.appendChild(btn);
   });
-  $('btnSound').textContent = '音　' + (save.sound ? '入' : '切');
-  $('btnBgm').textContent = 'BGM　' + (save.bgm ? '入' : '切');
+  $('btnSound').textContent = 'SOUND ' + (save.sound ? 'ON' : 'OFF');
+  $('btnBgm').textContent = 'BGM ' + (save.bgm ? 'ON' : 'OFF');
   $('btnSound').classList.toggle('off', !save.sound); $('btnBgm').classList.toggle('off', !save.bgm); $('btnTick').classList.toggle('off', !save.tick);
-  $('btnTick').textContent = '刻み　' + (save.tick ? '入' : '切');
+  $('btnTick').textContent = 'METRONOME ' + (save.tick ? 'ON' : 'OFF');
 }
 const stars = r=>r >= 0.9 ? '★★★' : r >= 0.8 ? '★★☆' : r >= 0.7 ? '★☆☆' : '☆☆☆';
 function goForest(){
