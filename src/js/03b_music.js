@@ -100,7 +100,7 @@ const Music = (()=>{
     start(evs, stg.spb, t0, 0, 0, 'acc');
   }
   // BGM の何拍目か（耳に届いている時刻で。鳴っていなければ -1）
-  function beat(){ const st = piece; if (!st || st.tag !== 'bgm' || !save.bgm || !save.sound) return -1; const b = (Sound.heard() - st.t0)/st.spb; return b < 0 ? -1 : b; }
+  function beat(){ const st = piece; if (!st || st.tag !== 'bgm' || !save.bgm) return -1; const b = (Sound.heard() - st.t0)/st.spb; return b < 0 ? -1 : b; }
 
   /* ---- 楽器（返信不要の voice() と drum() を写したもの。下の5つは足したもの） ---- */
   const hz = m=>440*Math.pow(2, (m - 69)/12);

@@ -13,7 +13,7 @@ const Sound = (()=>{
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = save.sound ? 0.9 : 0;
+    master = ctx.createGain(); master.gain.value = 0.9;   // 全体の元栓はない（2026-12-08、N の指示で SOUND の切り替えを外した）
     comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2;
     master.connect(comp); comp.connect(ctx.destination);

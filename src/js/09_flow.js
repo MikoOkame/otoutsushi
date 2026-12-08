@@ -63,9 +63,8 @@ function renderForest(){
     btn.addEventListener('click', ()=>{ Sound.sfx.tap(); goMeet(b); });
     list.appendChild(btn);
   });
-  $('btnSound').textContent = 'SOUND ' + (save.sound ? 'ON' : 'OFF');
   $('btnBgm').textContent = 'BGM ' + (save.bgm ? 'ON' : 'OFF');
-  $('btnSound').classList.toggle('off', !save.sound); $('btnBgm').classList.toggle('off', !save.bgm); $('btnTick').classList.toggle('off', !save.tick);
+  $('btnBgm').classList.toggle('off', !save.bgm); $('btnTick').classList.toggle('off', !save.tick);
   $('btnTick').textContent = 'METRONOME ' + (save.tick ? 'ON' : 'OFF');
 }
 const stars = r=>r >= 0.9 ? '★★★' : r >= 0.8 ? '★★☆' : r >= 0.7 ? '★☆☆' : '☆☆☆';
@@ -204,7 +203,6 @@ function bindUI(){
   on('btnCloseHow', ()=>$('sheetHow').classList.remove('on'));
   $('sheetHow').addEventListener('click', e=>{ if (e.target === $('sheetHow')) $('sheetHow').classList.remove('on'); });
   on('btnForestTitle', ()=>{ Sound.sfx.tap(); goTitle(); });
-  on('btnSound', ()=>{ Sound.setOn(!save.sound); renderForest(); });
   on('btnBgm', ()=>{ Music.setOn(!save.bgm); renderForest(); Sound.sfx.tap(); });
   on('btnTick', ()=>{ save.tick = !save.tick; persist(); renderForest(); Sound.sfx.tap(); });
   on('btnOpenAll', ()=>{ save.openAll = true; persist(); renderForest(); Sound.sfx.tap(); });
