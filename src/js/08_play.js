@@ -68,6 +68,7 @@ function press(perfT, key, x){
   key = key || 'api'; if (perfT == null) perfT = performance.now();
   Play.down.add(key);
   const kx = keyAt(x); if (kx != null) Play.fing.set(key, kx);
+  padBurst(kx != null ? kx : null, [255, 236, 190], true);
   const th = Sound.heard(perfT), c = Play.cur; let cand = candidate(th);
   if (c && c.holders.size && th - c.at < JOIN_WIN && (!cand || th - c.at < Math.abs(cand.d))) { c.holders.add(key); padState(); return; }
   if (c){
@@ -413,43 +414,67 @@ function drawLane(th){
 function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
 
-/* ---- 押す鍵（音の高さで左右に並べる。低い音が左） ----
-   高さの判定はゆるい：鍵の数の 1/4（切り捨て）までのずれは当たりにする。2つしかない曲は、左右を取り違えたときだけ外れ。 */
+/* ---- 押す線（音の高さを左から右へ並べた1本の横線。低い音が左） ----
+   箱の鍵にすると「ぴったりの箱を押す」ように見えるので、線にして、押した高さに光の粒を出す（2026-12-12、N の注文）。
+   高さの判定はゆるい：高さの数の 1/4（切り捨て）までのずれは当たりにする。2つしかない曲は、左右を取り違えたときだけ外れ。
+   絵は不透明に塗った canvas に描く。粒の薄れは、色を地の色へ寄せて出す（半透明は使わない。iPhone の決まり）。 */
 const KEY_NAME = ['ド', 'ド♯', 'レ', 'レ♯', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ソ♯', 'ラ', 'ラ♯', 'シ'];
 const keysEl = $('keys');
+const PAD_BG = [22, 32, 28];
+let padCv = null, padG = null, PW = 0, PH = 0, PDPR = 1;
+const padRnd = mulberry(91);
 function buildKeys(st){
   Play.keys = [...new Set(st.groups.filter(g=>g.role === 'resp').flatMap(g=>g.notes.map(n=>n.midi)))].sort((a, b)=>a - b);
   Play.keyTol = Math.floor(Play.keys.length/4);
-  keysEl.innerHTML = ''; keysEl.style.setProperty('--bc', Play.bird.color); Play.keyEls = Play.keys.map(m=>{ const k = el('div', 'key' + (isBlack(m) ? ' blk' : '')); k.innerHTML = '<i></i><span>' + KEY_NAME[m%12] + '</span>'; keysEl.appendChild(k); return k; });
-  Play.keyCls = [];
+  Play.padFx = [];
+  keysEl.innerHTML = '<canvas id="padCv"></canvas>'; padCv = $('padCv'); padG = padCv.getContext('2d', {alpha:false});
 }
 function keyAt(x){
   if (x == null || !Play.keys.length) return null;
   const r = keysEl.getBoundingClientRect(); if (r.width <= 0) return null;
   return clamp(Math.floor((x - r.left)/r.width*Play.keys.length), 0, Play.keys.length - 1);
 }
-function flashKey(i){ const k = Play.keyEls && Play.keyEls[i]; if (k && k.animate) k.animate([{background:'#7a3328'}, {background:''}], {duration:300}); }
+const keyX = i=>(i + 0.5)/Play.keys.length*PW;
+const mix = (c, k)=>`rgb(${Math.round(PAD_BG[0] + (c[0] - PAD_BG[0])*k)},${Math.round(PAD_BG[1] + (c[1] - PAD_BG[1])*k)},${Math.round(PAD_BG[2] + (c[2] - PAD_BG[2])*k)})`;
+const rgbOf = hex=>{ const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+// 押した高さに光の粒
+function padBurst(i, col, big){
+  if (i == null || !Play.padFx) return; const t = performance.now(), n = big ? 16 : 10;
+  for (let k = 0; k < n; k++) Play.padFx.push({i, t, ang:-Math.PI*padRnd(), sp:18 + padRnd()*(big ? 44 : 26), col, sz:2 + padRnd()*2.4});
+  Play.padFx.push({i, t, ring:true, col});
+}
+function flashKey(i){ padBurst(i, [229, 138, 116], false); }
 function updateKeys(th){
-  const n = Play.keys.length, cls = new Array(n).fill(''), idx = m=>Play.keys.indexOf(m), st = Play.st;
-  const add = (i, c)=>{ if (i >= 0 && !cls[i].includes(c)) cls[i] += ' ' + c; };
+  if (!padCv) return;
+  const r = keysEl.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (Math.round(r.width*dpr) !== padCv.width || Math.round(r.height*dpr) !== padCv.height){ padCv.width = Math.round(r.width*dpr); padCv.height = Math.round(r.height*dpr); }
+  PW = r.width; PH = r.height; PDPR = dpr;
+  const g = padG, n = Play.keys.length, st = Play.st, idx = m=>Play.keys.indexOf(m), y = PH*0.5, nowP = performance.now();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = mix([0, 0, 0], 0); g.fillRect(0, 0, PW, PH);
+  // 線と、高さの名前（目安。区切りの箱は描かない）
+  g.fillStyle = '#6f6650'; g.fillRect(8, y - 1, PW - 16, 2);
+  g.font = '600 10px ' + FONT; g.textAlign = 'center';
+  for (let i = 0; i < n; i++){ const x = keyX(i); g.fillStyle = '#5a5548'; g.fillRect(Math.round(x), y - 4, 1, 8); g.fillStyle = '#7d776a'; g.fillText(KEY_NAME[Play.keys[i]%12], x, PH - 8); }
+  const glow = (i, col, rad)=>{ if (i < 0) return; const x = keyX(i); for (let k = 4; k >= 1; k--){ g.fillStyle = mix(col, 0.16*(5 - k)); g.beginPath(); g.arc(x, y, rad*k/4 + 2, 0, Math.PI*2); g.fill(); } };
+  // 次に押す高さ（金）。そらでの節は出さない
   const c = Play.cur;
-  if (c && c.g && c.g.held){
-    // 押している組：いまの音の鍵と、次に滑らせる先の鍵
-    const ns = c.g.notes; let i = 0; while (i < ns.length - 1 && th >= tOf(ns[i + 1].b) - 0.02) i++;
-    add(idx(ns[i].midi), 'want'); if (i < ns.length - 1 && ns[i + 1].midi !== ns[i].midi) add(idx(ns[i + 1].midi), 'slide');
-  } else {
-    // 次に押す組（1.4秒前から。そらでの節は出さない）
-    const g = st.groups.find(g=>g.role === 'resp' && !g.press && tOf(g.b0) > th - PRESS_WIN.catch);
-    if (g && tOf(g.b0) - th < 1.4 && !g.sec.memory){
-      add(idx(g.notes[0].midi), 'next');
-      g.notes.slice(1).forEach(n=>{ if (n.midi !== g.notes[0].midi) add(idx(n.midi), 'then'); });
-    }
+  if (!(c && c.g && c.g.held)){
+    const ng = st.groups.find(q=>q.role === 'resp' && !q.press && tOf(q.b0) > th - PRESS_WIN.catch);
+    if (ng && tOf(ng.b0) - th < 1.4 && !ng.sec.memory){ const u = 1 - clamp((tOf(ng.b0) - th)/1.4, 0, 1); glow(idx(ng.notes[0].midi), [236, 201, 122], 6 + 8*u); }
   }
-  // お手本の番：鳥がいま鳴らしている音の鍵を、鳥の色で光らせる
-  const cg = st.groups.find(g=>g.role === 'call' && th >= tOf(g.b0) && th < tOf(g.bEnd));
-  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; add(idx(cg.notes[i].midi), 'bird'); }
-  for (const i of Play.fing.values()) add(i, 'on');
-  for (let i = 0; i < n; i++){ const v = 'key' + (isBlack(Play.keys[i]) ? ' blk' : '') + cls[i]; if (Play.keyCls[i] !== v) { Play.keyCls[i] = v; Play.keyEls[i].className = v; } }
+  // お手本の番：鳥がいま鳴らしている高さを、鳥の色で
+  const cg = st.groups.find(q=>q.role === 'call' && th >= tOf(q.b0) && th < tOf(q.bEnd));
+  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; glow(idx(cg.notes[i].midi), rgbOf(Play.bird.color), 16); }
+  // 押している指
+  for (const i of Play.fing.values()) glow(i, [255, 243, 207], 14);
+  // 光の粒
+  Play.padFx = Play.padFx.filter(p=>nowP - p.t < 560);
+  for (const p of Play.padFx){
+    const x = keyX(p.i), u = (nowP - p.t)/560;
+    if (p.ring){ g.strokeStyle = mix(p.col, 1 - u); g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6 + easeOut(u)*26, 0, Math.PI*2); g.stroke(); continue; }
+    const d = easeOut(u)*p.sp, s = p.sz*(1 - u*0.5);
+    g.fillStyle = mix(p.col, 1 - u*u); g.fillRect(x + Math.cos(p.ang)*d - s/2, y + Math.sin(p.ang)*d - s/2, s, s);
+  }
 }
 
 function tickPlay(){
