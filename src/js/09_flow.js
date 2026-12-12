@@ -58,7 +58,7 @@ function goTitle(){
 
 /* ---- 森（鳥をえらぶ） ---- */
 const SHORT = {twinkle:'フランス民謡', torisashi:'モーツァルト《魔笛》より',
-  kaeru:'ドイツ民謡', kakkou:'ドイツ民謡', yorokobi:'ベートーヴェン 交響曲第9番より', unmei:'ベートーヴェン 交響曲第5番より', haru:'ヴィヴァルディ《四季》より', canon:'パッヘルベル'};
+  kaeru:'ドイツ民謡', kakkou:'ドイツ民謡', yorokobi:'ベートーヴェン 交響曲第9番より', unmei:'ベートーヴェン 交響曲第5番より', haru:'ヴィヴァルディ《四季》より', canon:'パッヘルベル', minuet:'ペツォールト'};
 function renderForest(){
   const list = $('birdList'); list.innerHTML = '';
   BIRDS.forEach((b, i)=>{
@@ -113,7 +113,7 @@ function goShop(bird){
   if (!b.parts.includes(Shop.sel)) Shop.sel = b.parts[0];
   if (Shop.lastBird !== b.id) { Shop.sel = b.parts[b.parts.length - 1]; Shop.lastBird = b.id; }
   $('shopWho').textContent = b.free ? '好きな声を作る' : b.name + 'の声を写す';
-  $('shop').classList.toggle('free', !!b.free); $('btnToPlay').textContent = b.free ? 'この声で弾く' : '鳴き交わしへ';
+  $('shop').classList.toggle('free', !!b.free); $('shop').classList.toggle('blind', !!b.blind); $('btnToPlay').textContent = b.free ? 'この声で弾く' : '鳴き交わしへ';
   if (b.free) renderShelf();
   const band = innerHeight < 760 ? 0.21 : 0.27;   // 背の低い画面では、工房の台を広く取る
   show('shop'); setBand(band); Music.scene('shop');
