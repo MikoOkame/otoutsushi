@@ -128,7 +128,7 @@ function judge(g, grade, dt, midi, label, kind){
   Play.score += Math.round(SCORE_PTS[grade]*mult);
   if (!sec.harm && !Play.armed){
     Play.gauge = clamp(Play.gauge + GAUGE_K[grade]*Play.gaugeUnit, 0, 1);
-    if (Play.gauge >= 1){ Play.armed = true; Sound.sfx.ready(); banner('HARMONY READY', '', 'harm'); }
+    if (Play.gauge >= 1){ Play.armed = true; Sound.sfx.ready(); }
   }
   Play.pops.push({text:label, grade, midi, ms:dt == null ? null : Math.round(dt*1000), kind, t:performance.now()});
   if (grade !== 'miss') spark(midi, grade);
@@ -166,7 +166,6 @@ function applyHarm(sec){
     Sound.at(tOf(g.b0) - 0.08, ()=>Sound.phrase('bird', B.voice, g.notes.map(n=>({midi:n.harm, t:tOf(n.b)})), tOf(g.bEnd), Math.max(30, g.vel - 12)));
     singAt(stage.forest, tOf(g.b0), tOf(g.bEnd));
   }
-  banner('HARMONY ×2', 'こんどの返しに、' + B.name + 'が声を重ねる', 'harm');
 }
 function ratePhrase(sec){
   sec.rated = true;
@@ -188,8 +187,6 @@ function flow(th){
     if (s.role !== 'resp') continue;
     // ハモりの間はゲージが減っていき、終わると空になる
     if (s.harm && th >= tOf(s.b0) - 0.05 && th <= tOf(s.b1) + 0.3) Play.gauge = clamp(1 - (th - tOf(s.b0))/(tOf(s.b1) - tOf(s.b0)), 0, 1);
-    // そらで：その節の呼びが始まったら知らせる
-    if (s.memory && !Play.told.memory){ const call = st.sections.find(x=>x.role === 'call' && x.phrase === s.phrase); if (th >= tOf(call.b0)) { Play.told.memory = true; banner('MEMORY ×1.5', '最後の節は、音符が途中で消える', 'memory'); } }
     if (!s.rated && th >= tOf(s.b0)){
       const gs = st.groups.filter(g=>g.sec === s);
       if (gs.every(g=>g.release) || th > tOf(s.b1) + LATE_HOLD + 0.05) ratePhrase(s);
@@ -272,9 +269,10 @@ function updateHud(th){
   setHud('hudCombo', Play.combo >= 2 ? Play.combo : '');
   $('hudComboWrap').classList.toggle('on', Play.combo >= 2);
   setHud('gaugeFill', Play.gauge.toFixed(3), '--g');
-  const harmNow = st.sections.some(s=>s.harm && th >= tOf(s.b0) - 0.05 && th <= tOf(s.b1)), harmNext = st.sections.some(s=>s.harm && th < tOf(s.b0) - 0.05);
-  setHud('gauge', harmNow ? 'harm' : Play.armed || harmNext ? 'armed' : '', 'class');
-  setHud('gaugeLabel', harmNow ? 'HARMONY ×2' : harmNext ? 'HARMONY NEXT' : Play.armed ? 'HARMONY READY' : 'HARMONY');
+  const harmNow = st.sections.some(s=>s.harm && th >= tOf(s.b0) - 0.05 && th <= tOf(s.b1));
+  // 先の知らせ（ハモりが来る・音符が消える）は出さない（N の注文、2026-12-12）
+  setHud('gauge', harmNow ? 'harm' : '', 'class');
+  setHud('gaugeLabel', harmNow ? 'HARMONY ×2' : 'HARMONY');
 }
 
 /* ---- 譜面の絵（ピアノロール。不透明な地に描く） ---- */
@@ -302,7 +300,6 @@ function drawLane(th){
     g.fillRect(L, top, R - L, bot - top);
     if (x0 > KEYW){ g.fillStyle = call ? hexA(B.color, 0.45) : 'rgba(236,201,122,.45)'; g.fillRect(Math.round(x0), top - 6, 1, bot - top + 6); }
     let label = call ? B.name + 'の番' : 'まねる番';
-    if (!call && s.harm) label += '　HARMONY ×2'; if (!call && s.memory) label += '　MEMORY ×1.5';
     g.font = '700 11px ' + FONT; g.textAlign = 'left'; const tw = g.measureText(label).width;
     const lx = Math.min(Math.max(KEYW + 6, x0 + 6), x1 - tw - 6);   // 左端に貼りつき、区切りの終わりといっしょに去る
     if (lx >= KEYW + 4){ g.fillStyle = call ? B.color : s.memory ? '#a9c4ee' : '#ecc97a'; g.fillText(label, lx, 15); }
