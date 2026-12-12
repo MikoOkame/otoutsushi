@@ -43,15 +43,21 @@ function renderFree(){
     list.appendChild(c);
   }
   // 押せる高さ：旋律に出てくる高さ（埋めの音もふくむ）
-  const st = buildStage(Free.bird);
+  const st = buildStage(Free.bird, {callOnly:true});
   Free.keys = [...new Set(st.groups.flatMap(g=>g.notes.concat(g.fills).map(n=>n.midi)))].sort((a, b)=>a - b);
   const pad = $('freeKeys'); pad.innerHTML = '';
   Free.keys.forEach((m, i)=>{ const k = el('div', 'fkey' + (isBlack(m) ? ' blk' : ''), KEY_NAME[m%12]); k.dataset.i = i; pad.appendChild(k); });
   $('btnFreeGo').textContent = Free.on ? '■ とめる' : '▶ 曲を流す';
   $('btnFreeSave').disabled = !Free.rec.length;
+  freeRecLine();
+}
+// 記録の範囲：▶ を押してから、■ か曲の終わりまで。次に ▶ を押すと消える
+function freeRecLine(){
+  const r = Free.rec, n = r.length, sec = n ? Math.round(Math.max(...r.map(x=>x.b + x.len))*Free.spb) : 0;
+  $('freeRec').textContent = Free.on ? '● 記録中　' + n + '音' : n ? '記録 ' + n + '音・' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2, '0') : '';
 }
 function freeStart(){
-  const b = Free.bird, st = buildStage(b); Free.st = st; Free.spb = st.spb; Free.rec = []; Free.on = true;
+  const b = Free.bird, st = buildStage(b, {callOnly:true}); Free.st = st; Free.spb = st.spb; Free.rec = []; Free.on = true;
   Free.t0 = Sound.now() + 0.6;
   const tOfF = x=>Free.t0 + x*st.spb;
   // 鳥の呼びだけを歌う。返しの間は、伴奏の上で自由に
@@ -83,7 +89,7 @@ function freeUp(key){
   if (Free.on && n.t >= Free.t0) Free.rec.push({b:(n.t - Free.t0)/Free.spb, len:(t - n.t)/Free.spb, m:n.m});
   if (!Free.live.size){ stage.mecha.holdSing = false; stage.mecha.singUntil = Sound.heard() + 0.3; }
   const k = $('freeKeys').children[n.i]; if (k && ![...Free.live.values()].some(x=>x.i === n.i)) k.classList.remove('down');
-  $('btnFreeSave').disabled = !Free.rec.length;
+  $('btnFreeSave').disabled = !Free.rec.length; freeRecLine();
 }
 function bindFreePad(){
   const pad = $('freeKeys');

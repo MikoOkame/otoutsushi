@@ -87,6 +87,7 @@ button:disabled{cursor:default}
 #shop.free .simrow,#shop.free #btnHearT{display:none}
 #shelf:empty{display:none} #shelf{margin-top:8px} .shelfv{border-color:var(--gold,#ecc97a)}
 #freeSongs{margin:2px 0 10px} #freeSongs .chip.on{background:var(--c);color:#1d1a10;border-color:var(--c)}
+#freeRec{margin:6px 0 0;min-height:1.2em;text-align:center;font:600 12px/1.2 var(--mincho);color:var(--dim)}
 #freeKeys{display:flex;gap:4px;height:min(34vh,230px);margin-top:12px;touch-action:none;user-select:none;-webkit-user-select:none}
 .fkey{flex:1;min-width:0;border-radius:10px;border:1px solid var(--line);background:#2b3631;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font:600 11px/1 var(--mincho);color:#b9b2a0}
 .fkey.blk{background:#1c2521}
@@ -380,6 +381,7 @@ details.log summary::-webkit-details-marker{display:none}
     <div class="dock"><div class="inner">
       <div class="row" id="freeSongs"></div>
       <div class="row"><button class="pill main" id="btnFreeGo">▶ 曲を流す</button><button class="pill" id="btnFreeVoice">声を作る</button><button class="pill" id="btnFreeSave" disabled>MIDI に書き出す</button></div>
+      <p id="freeRec"></p>
       <div id="freeKeys"></div>
     </div></div>
   </div>
