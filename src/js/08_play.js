@@ -420,7 +420,7 @@ const keysEl = $('keys');
 function buildKeys(st){
   Play.keys = [...new Set(st.groups.filter(g=>g.role === 'resp').flatMap(g=>g.notes.map(n=>n.midi)))].sort((a, b)=>a - b);
   Play.keyTol = Math.floor(Play.keys.length/4);
-  keysEl.innerHTML = ''; Play.keyEls = Play.keys.map(m=>{ const k = el('div', 'key' + (isBlack(m) ? ' blk' : '')); k.innerHTML = '<i></i><span>' + KEY_NAME[m%12] + '</span>'; keysEl.appendChild(k); return k; });
+  keysEl.innerHTML = ''; keysEl.style.setProperty('--bc', Play.bird.color); Play.keyEls = Play.keys.map(m=>{ const k = el('div', 'key' + (isBlack(m) ? ' blk' : '')); k.innerHTML = '<i></i><span>' + KEY_NAME[m%12] + '</span>'; keysEl.appendChild(k); return k; });
   Play.keyCls = [];
 }
 function keyAt(x){
@@ -445,6 +445,9 @@ function updateKeys(th){
       g.notes.slice(1).forEach(n=>{ if (n.midi !== g.notes[0].midi) add(idx(n.midi), 'then'); });
     }
   }
+  // お手本の番：鳥がいま鳴らしている音の鍵を、鳥の色で光らせる
+  const cg = st.groups.find(g=>g.role === 'call' && th >= tOf(g.b0) && th < tOf(g.bEnd));
+  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; add(idx(cg.notes[i].midi), 'bird'); }
   for (const i of Play.fing.values()) add(i, 'on');
   for (let i = 0; i < n; i++){ const v = 'key' + (isBlack(Play.keys[i]) ? ' blk' : '') + cls[i]; if (Play.keyCls[i] !== v) { Play.keyCls[i] = v; Play.keyEls[i].className = v; } }
 }

@@ -278,6 +278,7 @@ details.log summary::-webkit-details-marker{display:none}
 #keys .key.then i,#keys .key.slide i{opacity:1;border-top-color:var(--gold);animation:slideNudge .5s ease-in-out infinite alternate}
 #keys .key.want{background:#4a4028;border-color:var(--gold);color:#fffaf0}
 #keys .key.slide{border-color:var(--gold);border-style:dashed;background:#2f2a1c;color:#fffaf0}
+#keys .key.bird{background:var(--bc);border-color:#fff3cf;color:#1d1a10;box-shadow:0 0 14px var(--bc)}
 #keys .key.on{background:#d9b968;border-color:#fff3cf;color:#1d1a10;transform:translateY(2px)}
 @keyframes slideNudge{to{transform:translateY(5px)}}
 #padHint{text-align:center}
@@ -369,7 +370,7 @@ details.log summary::-webkit-details-marker{display:none}
       <div id="hud"><div id="hudPhrase"></div><div id="gauge"><div id="gaugeBar"><i id="gaugeFill"></i></div><span id="gaugeLabel">ハモり</span></div><div id="hudComboWrap"><b id="hudCombo"></b>COMBO</div></div>
       <canvas id="lane"></canvas>
       <div id="banner"></div>
-      <div id="pad"><div id="keys"></div><small id="padHint">SLIDE は離さずに滑らせる</small></div>
+      <div id="pad"><div id="keys"></div></div>
     </div>
     <div id="ripples" class="passive"></div>
   </div>
@@ -394,7 +395,7 @@ details.log summary::-webkit-details-marker{display:none}
       <ul id="how">
         <li>部品を動かして、森の鳥の声に近づける。</li>
         <li>鳥が歌った節を、鍵を押して返す。棒の始まりで押し、終わりで離す。</li>
-        <li>点の音は短く切る。横線と SLIDE の音は、最後まで離さない。</li>
+        <li>点の音は短く切る。横線の音は、最後まで離さない。</li>
       </ul>
       <div class="row"><button class="pill sm" id="btnCloseHow">とじる</button></div>
     </div>
