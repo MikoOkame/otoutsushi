@@ -155,10 +155,14 @@ function updatePasser(dt, allow){
 
 /* ---- 枝の上の席 ---- */
 const SEAT = {forest:new V3(-0.5, 0, 0), mecha:new V3(0.5, 0, 0)};
-// 仲間になった鳥が座る席（メカバードの右と、左の奥。八羽になったときのために、さらに外と奥に三つ）
-const FLOCK_SEATS = [new V3(1.08, -0.03, -0.05), new V3(-1.1, -0.04, -0.07), new V3(1.62, -0.02, -0.12), new V3(-1.66, -0.07, -0.13),
-  new V3(2.12, -0.05, -0.2), new V3(-2.16, -0.08, -0.2), new V3(0.02, 0, -0.42)];
+// 仲間になった鳥が座る席。前の枝に2つ（メカバードの右と、左の奥）、うしろの高い枝に6つ（前の鳥の間から見える）。
+// 群れに入った順に埋める。選んでいる鳥の席は空けておく（選び直しても、ほかの鳥は動かない）。
+const FLOCK_SEATS = [{x:1.08, z:-0.05}, {x:-1.1, z:-0.07},
+  {x:0.25, back:true}, {x:-0.25, back:true}, {x:0.75, back:true}, {x:-0.75, back:true}, {x:1.25, back:true}, {x:-1.25, back:true}];
 const FACE_RIGHT = Math.PI/2, FACE_LEFT = -Math.PI/2, FACE_FRONT = 0;
 // 枝の高さ（x に合わせて、枝の芯の少し上）
 function perchY(x){ return -0.035 - 0.0068*x*x + 0.055; }
 const seatAt = (x, z)=>new V3(x, perchY(x), z || 0);
+// うしろの枝（04_scene.js の backBranch と同じ形）。芯の高さと奥行き
+const backY = x=>0.40 - 0.02*x*x, backZ = x=>-0.85 - 0.02*x*x;
+const backSeatAt = x=>new V3(x, backY(x) + 0.035, backZ(x));

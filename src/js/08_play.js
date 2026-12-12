@@ -89,6 +89,7 @@ function press(perfT, key, x){
     const v = Sound.start('mecha', Play.voice, g.notes[0].midi, startT, g.vel);
     for (let i = 1; i < g.notes.length; i++) Sound.glide(v, g.notes[i].midi, Math.max(startT, tOf(g.notes[i].b)));   // 弧の中の音は、拍どおりに高さを変える
     Play.cur = {g, v, at:th, holders:new Set([key])}; g.held = true;
+    if (grade !== 'miss') playFills(g, v);
     judge(g, grade, cand.d, g.notes[0].midi, grade === 'miss' ? (cand.d < 0 ? 'EARLY' : 'LATE') : GRADE_LABEL[grade], 'press');
   } else {
     // どの音にも当たらない空押し：鳴らすだけで、点は動かない
@@ -98,6 +99,17 @@ function press(perfT, key, x){
   }
   stage.mecha.holdSing = true;
   padState();
+}
+// 埋め（*）の音：押した音のあとに、メカバードが拍どおりに鳴らす。押した音は、最初の埋めが鳴るところで切る（声は一つ）
+function playFills(g, v){
+  if (!g.fills.length) return;
+  const voice = Play.voice, f0 = tOf(g.fills[0].b);
+  Sound.stop(v, Math.max(Sound.now(), f0));
+  g.fillPlayed = true;
+  for (const n of g.fills){
+    const t = tOf(n.b), e = t + n.len*Play.st.spb*gateOf(n);
+    Sound.at(t - 0.08, ()=>{ if (e < Sound.now() + 0.02) return; const fv = Sound.start('mecha', voice, n.midi, t, n.vel); Sound.stop(fv, e); });   // 遅く押して過ぎてしまった埋めは鳴らさない
+  }
 }
 function release(perfT, key){
   key = key || 'api'; if (perfT == null) perfT = performance.now();
@@ -164,7 +176,8 @@ function applyHarm(sec){
   for (const g of Play.st.groups){
     if (g.sec !== sec || g.notes.some(n=>n.harm == null)) continue;
     Sound.at(tOf(g.b0) - 0.08, ()=>Sound.phrase('bird', B.voice, g.notes.map(n=>({midi:n.harm, t:tOf(n.b)})), tOf(g.bEnd), Math.max(30, g.vel - 12)));
-    singAt(stage.forest, tOf(g.b0), tOf(g.bEnd));
+    for (const n of g.fills){ if (n.harm == null) continue; const t = tOf(n.b); Sound.at(t - 0.08, ()=>{ const fv = Sound.start('bird', B.voice, n.harm, t, Math.max(30, n.vel - 12)); Sound.stop(fv, t + n.len*Play.st.spb*gateOf(n)); }); }
+    singAt(stage.forest, tOf(g.b0), tOf(g.fills.length ? g.fills[g.fills.length - 1].b + g.fills[g.fills.length - 1].len : g.bEnd));
   }
 }
 function ratePhrase(sec){
@@ -318,7 +331,7 @@ function drawLane(th){
   // 音符
   const nh = Math.max(6, rh*0.74), rad = Math.min(4, nh/2);
   for (const gr of st.groups){
-    const xs = X(tOf(gr.b0)), xe = X(tOf(gr.bStepEnd)); if (xe < KEYW - 10 || xs > W + 10) continue;
+    const lf = gr.fills.length ? gr.fills[gr.fills.length - 1] : null, xs = X(tOf(gr.b0)), xe = X(tOf(lf ? Math.max(gr.bStepEnd, lf.b + lf.len) : gr.bStepEnd)); if (xe < KEYW - 10 || xs > W + 10) continue;
     const call = gr.role === 'call', sec = gr.sec, judged = gr.release, missed = judged && (gr.press.grade === 'miss' || gr.release.grade === 'miss');
     const endX = i=>i < gr.notes.length - 1 ? X(tOf(gr.notes[i + 1].b)) : X(tOf(gr.bEnd));
     // ハモりの声（森の鳥が重ねる音）は点線で
@@ -349,6 +362,15 @@ function drawLane(th){
       if (n.stacc){ g.fillStyle = call ? base : INK; g.beginPath(); g.arc(nx0 + 5, my, 2.4, 0, Math.PI*2); g.fill(); }
       if (n.ten){ g.fillStyle = call ? base : INK; g.fillRect(nx0 + 1, my - 1, 11, 2.4); }
     });
+    // 埋め（*）：押さない音。細い帯で、押した音のあとに続く形だけを見せる
+    if (gr.fills.length){
+      const fh = Math.max(3, nh*0.34);
+      for (const n of gr.fills){
+        const fx = X(tOf(n.b)), fw = Math.max(2, n.len*st.spb*pps*0.9), fy = rowY(n.midi) + (rh - fh)/2;
+        g.fillStyle = missed || (gr.press && gr.press.grade === 'miss') ? '#4a4942' : gr.fillPlayed ? '#f3d58e' : '#8f7f5c';
+        g.fillRect(fx, fy, fw, fh);
+      }
+    }
     // 弧（スラー）・つなぎ（タイ）
     if (gr.notes.length > 1){
       const a = gr.notes[0], z = gr.notes[gr.notes.length - 1], ax = X(tOf(a.b)) + 4, zx = X(tOf(z.b)) + 8, ay = rowY(Math.max(...gr.notes.map(n=>n.midi))) - 4;

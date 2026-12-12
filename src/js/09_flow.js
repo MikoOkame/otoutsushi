@@ -19,7 +19,14 @@ function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.
 
 /* ---- 鳥の配置 ---- */
 function birdObj(b){ if (!stage.birds[b.id]) { const o = makeBird(b.tex, false); o.visible = false; stage.birds[b.id] = o; } return stage.birds[b.id]; }
-function flockSeat(b){ const i = BIRDS.filter(x=>save.joined[x.id]).indexOf(b); const s = FLOCK_SEATS[Math.max(0, i)%FLOCK_SEATS.length]; return seatAt(s.x, s.z); }
+const flockSeatOf = b=>FLOCK_SEATS[Math.max(0, BIRDS.filter(x=>save.joined[x.id]).indexOf(b))%FLOCK_SEATS.length];
+function flockSeat(b){ const s = flockSeatOf(b); return s.back ? backSeatAt(s.x) : seatAt(s.x, s.z); }
+// 森とタイトルの絵：群れが増えたら、座っている鳥が全部入るように広げる（うしろの枝に座ったら、上にも広げる）
+function flockView(v){
+  let mx = 0, back = false;
+  for (const b of BIRDS) if (save.joined[b.id]){ const s = flockSeatOf(b); mx = Math.max(mx, Math.abs(s.x)); back = back || !!s.back; }
+  return {...v, hw:Math.max(v.hw, mx + 0.25), ...(back ? {cy:v.cy + 0.16, hv:v.hv + 0.16} : {})};
+}
 const OFF_LEFT = new V3(-3.6, 1.1, -0.6);
 function settle(cur, onArrive){
   stage.cur = cur;
@@ -45,12 +52,12 @@ function settle(cur, onArrive){
 function goTitle(){
   if (Play.on) stopPlay(); Sound.stopAll();
   show('title'); setBand(1); Music.scene('title');
-  setView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12, sway:0.1});
+  setView(flockView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12, sway:0.1}));
   settle(null);
 }
 
 /* ---- 森（鳥をえらぶ） ---- */
-const SHORT = {twinkle:'フランス民謡', cuckoo:'サン＝サーンスのカッコウの声より', torisashi:'モーツァルト《魔笛》より',
+const SHORT = {twinkle:'フランス民謡', torisashi:'モーツァルト《魔笛》より',
   kaeru:'ドイツ民謡', kakkou:'ドイツ民謡', yorokobi:'ベートーヴェン 交響曲第9番より', unmei:'ベートーヴェン 交響曲第5番より', haru:'ヴィヴァルディ《四季》より', canon:'パッヘルベル'};
 function renderForest(){
   const list = $('birdList'); list.innerHTML = '';
@@ -64,6 +71,9 @@ function renderForest(){
     btn.addEventListener('click', ()=>{ Sound.sfx.tap(); goMeet(b); });
     list.appendChild(btn);
   });
+  // 鳥が八羽あるので、一覧は台の中で流れる。まだ群れにいない、会える鳥のうち最初の一羽が見えるところまで送る
+  const next = BIRDS.findIndex((b, i)=>isOpen(i) && !save.joined[b.id]), card = list.children[next < 0 ? 0 : next];
+  if (card) requestAnimationFrame(()=>{ list.scrollTop = Math.max(0, card.offsetTop - list.offsetTop - (list.clientHeight - card.offsetHeight)/2); });   // 画面が出てから測る
   $('btnBgm').textContent = 'BGM ' + (save.bgm ? 'ON' : 'OFF');
   $('btnBgm').classList.toggle('off', !save.bgm); $('btnTick').classList.toggle('off', !save.tick);
   $('btnTick').textContent = 'METRONOME ' + (save.tick ? 'ON' : 'OFF');
@@ -72,7 +82,7 @@ const stars = r=>r >= 0.9 ? '★★★' : r >= 0.8 ? '★★☆' : r >= 0.7 ? '�
 function goForest(){
   if (Play.on) stopPlay(); Sound.stopAll();
   renderForest(); show('forest'); Music.scene('forest');
-  fitToDock('forest', {at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.06});
+  fitToDock('forest', flockView({at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.06}));
   settle(null);
 }
 
