@@ -120,7 +120,7 @@ function goPlay(){
   show('play'); setBand(0.33); Music.scene('play');
   setView({band:0.33, at:0.6, hw:0.9, hv:0.32, cx:0, cy:0.14, sway:0.008});
   requestAnimationFrame(()=>startPlay(b));
-  if (!save.best[b.id]) setTimeout(()=>{ if (screen === 'play') toast(b === BIRDS[0] ? '棒が線に来たら押し、棒の終わりで離す' : '印のちがいで、離す時がかわる', 3200); }, 400);
+  if (!save.best[b.id]) setTimeout(()=>{ if (screen === 'play') { if (b === BIRDS[0]) toast('棒が線に来たら押し、棒の終わりで離す', 3200); }; }, 400);
 }
 function finishPlay(){
   const b = Play.bird, sc = scoreNow(); Play.on = false; Play.down.clear(); padState();
