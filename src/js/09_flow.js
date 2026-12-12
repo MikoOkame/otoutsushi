@@ -113,7 +113,6 @@ function goShop(){
   if (!b.parts.includes(Shop.sel)) Shop.sel = b.parts[0];
   if (Shop.lastBird !== b.id) { Shop.sel = b.parts[b.parts.length - 1]; Shop.lastBird = b.id; }
   $('shopWho').textContent = b.name + 'の声を写す';
-  $('shopHint').textContent = b.hint;
   const band = innerHeight < 760 ? 0.21 : 0.27;   // 背の低い画面では、工房の台を広く取る
   show('shop'); setBand(band); Music.scene('shop');
   setView({band, at:0.62, hw:0.9, hv:0.3, cx:0, cy:0.14, sway:0.025});

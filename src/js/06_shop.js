@@ -239,6 +239,7 @@ function drawOsc(){
   legend(g, w, show);
 }
 function legend(g, w, show, right){
+  return;   // 実線＝自分・点線＝お手本は見れば分かるので書かない（2026-12-12、N の注文）
   g.font = '600 9.5px sans-serif';
   const a = '━ 自分', b = show ? '┅ お手本' : '┅ お手本（聞くと見える）', wa = g.measureText(a).width, wb = g.measureText(b).width, x = right ? w - 8 - wb - 10 - wa : 8;
   g.textAlign = 'left'; g.fillStyle = INK; g.fillText(a, x, 11);
@@ -257,7 +258,7 @@ function drawCam(){
   const {g, w, h} = scopeCtx($('scCam')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard, G = camGeom(w, h);
   g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(G.x0 + G.PW, G.bot); g.stroke();
   g.setLineDash([2, 3]); g.beginPath(); g.moveTo(G.relX, G.top - 6); g.lineTo(G.relX, G.bot); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText('ここで離す', G.relX, G.top - 10);
+  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center';
   const shape = (vv, col, dash, fill)=>{
     const P = camPts(vv, G); g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(P.xa, G.top); g.lineTo(P.xd, P.ys); g.lineTo(G.relX, P.ys); g.lineTo(P.xr, G.bot);
     if (fill) { g.fillStyle = 'rgba(246,240,228,.09)'; g.fill(); }
@@ -321,7 +322,7 @@ function bindCam(c){
     if (nk !== notch) { if (notch) Sound.sfx.ratchet(); notch = nk; }
     changed(false);
   });
-  const up = ()=>{ if (drag) { drag = null; camDrag = null; drawCam(); camNote('me'); } };   // 離したときに一音だけ鳴らす（つかんでいる間のくり返しは、うるさいので 2026-12-12 にやめた）   // いま鳴っている一音は最後まで鳴らす
+  const up = ()=>{ if (drag) { drag = null; camDrag = null; drawCam(); } };   // 離しても鳴らさない（▶ で聞ける。2026-12-12、N の注文）   // 離したときに一音だけ鳴らす（つかんでいる間のくり返しは、うるさいので 2026-12-12 にやめた）   // いま鳴っている一音は最後まで鳴らす
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 function drawMot(){
