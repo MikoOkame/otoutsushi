@@ -117,10 +117,10 @@ function accEvents(song, st){
 }
 
 /* ---- 判定 ---- */
-const PRESS_WIN = {perfect:0.045, good:0.09, ok:0.15, catch:0.25};
-const LATE_HOLD = 0.25;        // 離す時刻をこれだけ過ぎても押していたら、遅すぎとして止める
+const PRESS_WIN = {perfect:0.06, good:0.11, ok:0.18, catch:0.27};   // 2026-12-12、N の注文で約1.3倍に緩めた（元 45・90・150・250ms）
+const LATE_HOLD = 0.3;        // 離す時刻をこれだけ過ぎても押していたら、遅すぎとして止める
 const PTS = {perfect:1, good:0.7, ok:0.4, miss:0};
-function relWin(dur){ return {perfect:Math.max(0.06, dur*0.07), good:Math.max(0.12, dur*0.14)}; }
+function relWin(dur){ return {perfect:Math.max(0.08, dur*0.09), good:Math.max(0.16, dur*0.18)}; }   // 元 60ms・7%／120ms・14%
 function gradePress(dt){ const a = Math.abs(dt); return a <= PRESS_WIN.perfect ? 'perfect' : a <= PRESS_WIN.good ? 'good' : a <= PRESS_WIN.ok ? 'ok' : 'miss'; }
 function gradeRelease(dt, dur){ const w = relWin(dur), a = Math.abs(dt); return a <= w.perfect ? 'perfect' : a <= w.good ? 'good' : 'miss'; }
 const GRADE_LABEL = {perfect:'PERFECT', good:'GOOD', ok:'OK', miss:'MISS'};
