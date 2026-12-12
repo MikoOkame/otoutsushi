@@ -84,6 +84,13 @@ button:disabled{cursor:default}
 
 /* 森（鳥をえらぶ） */
 #forest .dock{top:auto;max-height:72%}
+#shop.free .simrow,#shop.free #btnHearT{display:none}
+#shelf:empty{display:none} #shelf{margin-top:8px} .shelfv{border-color:var(--gold,#ecc97a)}
+#freeSongs{margin:2px 0 10px} #freeSongs .chip.on{background:var(--c);color:#1d1a10;border-color:var(--c)}
+#freeKeys{display:flex;gap:4px;height:min(34vh,230px);margin-top:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.fkey{flex:1;min-width:0;border-radius:10px;border:1px solid var(--line);background:#2b3631;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font:600 11px/1 var(--mincho);color:#b9b2a0}
+.fkey.blk{background:#1c2521}
+.fkey.down{background:#ecc97a;color:#1d1a10}
 #birdList{max-height:min(300px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px 4px;padding:0 4px;overscroll-behavior:contain}
 #forest h2,.panelT{margin:2px 0 12px;font:700 16px/1.4 var(--mincho);letter-spacing:.3em;text-align:center}
 .bird{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;margin:0 0 9px;border-radius:14px;border:1px solid var(--line);background:rgba(246,240,228,.05)}
@@ -324,6 +331,7 @@ details.log summary::-webkit-details-marker{display:none}
         <button class="pill sm" id="btnForestTitle">タイトルへ</button>
         <button class="pill sm" id="btnBgm">BGM　入</button>
         <button class="pill sm" id="btnTick">METRONOME ON</button>
+        <button class="pill sm" id="btnFree">自由に弾く</button>
       </div>
       <div style="text-align:center"><button class="linkb" id="btnOpenAll">ぜんぶの鳥に会えるようにする（試作用）</button></div>
     </div></div>
@@ -344,6 +352,7 @@ details.log summary::-webkit-details-marker{display:none}
     <div class="dock"><div class="inner">
       <div class="simrow"><div class="simlabel">似ている度</div><div class="simbar"><i id="simFill"></i><u></u></div><b id="simPct">？</b></div>
       <div class="row"><button class="chip t" id="btnHearT">▶ お手本</button><button class="chip" id="btnHearM">▶ 自分の声</button></div>
+      <div class="row" id="shelf"></div>
       <svg id="cut" viewBox="0 0 360 160" aria-label="メカバードの断面"></svg>
       <div class="tabwrap"><div id="partTabs"></div><div id="coach">部品をえらんで、声を調整する</div></div>
       <div id="partPane"></div>
@@ -363,6 +372,16 @@ details.log summary::-webkit-details-marker{display:none}
       <div id="pad"><div id="keys"></div></div>
     </div>
     <div id="ripples" class="passive"></div>
+  </div>
+
+  <div id="free" class="screen">
+    <div class="topbar"><button class="ib" id="btnFreeBack" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="who"><b>自由に弾く</b><span>メカバードの声で</span></div></div>
+    <div class="dock"><div class="inner">
+      <div class="row" id="freeSongs"></div>
+      <div class="row"><button class="pill main" id="btnFreeGo">▶ 曲を流す</button><button class="pill" id="btnFreeVoice">声を作る</button><button class="pill" id="btnFreeSave" disabled>MIDI に書き出す</button></div>
+      <div id="freeKeys"></div>
+    </div></div>
   </div>
 
   <div id="result" class="screen">

@@ -3,7 +3,7 @@
    ===================================================================== */
 const stage = {mecha:null, birds:{}, forest:null, cur:null};
 let screen = '';
-const SCREENS = ['title', 'forest', 'meet', 'shop', 'play', 'result'];
+const SCREENS = ['title', 'forest', 'meet', 'shop', 'play', 'result', 'free'];
 function show(id){
   for (const s of SCREENS) $(s).classList.toggle('on', s === id);
   if (screen !== id) { $('toast').classList.remove('on'); clearTimeout(toastT); }
@@ -80,7 +80,7 @@ function renderForest(){
 }
 const stars = r=>r >= 0.9 ? '★★★' : r >= 0.8 ? '★★☆' : r >= 0.7 ? '★☆☆' : '☆☆☆';
 function goForest(){
-  if (Play.on) stopPlay(); Sound.stopAll();
+  if (Play.on) stopPlay(); if (typeof freeStop === 'function') freeStop(); Sound.stopAll();
   renderForest(); show('forest'); Music.scene('forest');
   fitToDock('forest', flockView({at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.06}));
   settle(null);
@@ -106,17 +106,19 @@ function listenMeet(){
 }
 
 /* ---- 声の工房 ---- */
-function goShop(){
-  const b = stage.cur; if (!b) return goForest();
+function goShop(bird){
+  const b = bird || stage.cur; if (!b) return goForest();
   if (Play.on) stopPlay(); Sound.stopAll(); hearGen++;
   Shop.bird = b; Shop.voice = myVoice(b); Shop.heard = !!save.heard[b.id];
   if (!b.parts.includes(Shop.sel)) Shop.sel = b.parts[0];
   if (Shop.lastBird !== b.id) { Shop.sel = b.parts[b.parts.length - 1]; Shop.lastBird = b.id; }
-  $('shopWho').textContent = b.name + 'の声を写す';
+  $('shopWho').textContent = b.free ? '好きな声を作る' : b.name + 'の声を写す';
+  $('shop').classList.toggle('free', !!b.free); $('btnToPlay').textContent = b.free ? 'この声で弾く' : '鳴き交わしへ';
+  if (b.free) renderShelf();
   const band = innerHeight < 760 ? 0.21 : 0.27;   // 背の低い画面では、工房の台を広く取る
   show('shop'); setBand(band); Music.scene('shop');
   setView({band, at:0.62, hw:0.9, hv:0.3, cx:0, cy:0.14, sway:0.025});
-  settle(b);
+  settle(b.free ? null : b);
   requestAnimationFrame(()=>{ buildCut(); buildTabs(); selectPart(Shop.sel, true); refreshSim(); coachShop(); });
 }
 function hearTarget(){ Shop.heard = true; save.heard[Shop.bird.id] = true; persist(); refreshPane(); refreshSim(); playCall('bird', Shop.bird.voice, Shop.bird); }
@@ -219,10 +221,19 @@ function bindUI(){
   on('btnMeetBack', ()=>{ Sound.sfx.tap(); goForest(); });
   on('btnMeetListen', ()=>listenMeet());
   on('btnMeetGo', ()=>{ Sound.sfx.tap(); goShop(); });
-  on('btnShopBack', ()=>{ Sound.sfx.tap(); goForest(); });
+  on('btnShopBack', ()=>{ Sound.sfx.tap(); if (Shop.bird && Shop.bird.free) return goFree(); goForest(); });
+  on('btnFree', ()=>{ Sound.sfx.tap(); goFree(); });
+  on('btnFreeBack', ()=>{ Sound.sfx.tap(); freeStop(); goForest(); });
+  on('btnFreeGo', ()=>{ Sound.sfx.tap(); if (Free.on) { freeStop(); renderFree(); } else freeStart(); });
+  on('btnFreeVoice', ()=>{ Sound.sfx.tap(); freeStop(); goFreeShop(); });
+  on('btnFreeSave', ()=>{ Sound.sfx.tap(); freeSave(); });
+  bindFreePad();
   on('btnHearT', ()=>hearTarget());
   on('btnHearM', ()=>hearMine());
-  on('btnToPlay', ()=>{ Sound.sfx.tap(); goPlay(); });
+  on('btnToPlay', ()=>{ Sound.sfx.tap();
+    if (Shop.bird.free) return goFree();
+    if (Shop.bird.blind && Shop.sim.total < 0.8 - 1e-9) return toast('まだ声が違う');   // ボス：似ている度は見せず、足りなければ止めるだけ
+    goPlay(); });
   on('btnPlayStop', ()=>{ stopPlay(); goShop(); });
   $('resLog').addEventListener('toggle', ()=>{ if (screen === 'result') fitToDock('result', {}); });
 }

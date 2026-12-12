@@ -14,6 +14,8 @@ function wavePath(wave, x, y, w, h, cycles){
   return d;
 }
 
+// お手本の絵（点線・部品の点・似ている度）を見せるか。ボス（blind）と自由に弾く（free）では見せない
+const guideOn = ()=>Shop.heard && !Shop.bird.blind && !Shop.bird.free;
 const Shop = {bird:null, sel:'osc', voice:null, heard:false, sim:null, cut:{}, playingT:0, camAng:0, motAng:0};
 
 /* ---- 断面図（SVG。左向きのメカバード） ---- */
@@ -221,7 +223,7 @@ function layoutScopes(){ const o = $('scOsc'), c = $('scCam'), m = $('scMot'); i
 const GOLD = '#ecc97a', INK = '#f6f0e4', DIMC = 'rgba(246,240,228,.35)';
 function dashed(g, on){ g.setLineDash(on ? [5, 4] : []); }
 function drawOsc(){
-  const {g, w, h} = scopeCtx($('scOsc')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard;
+  const {g, w, h} = scopeCtx($('scOsc')), v = Shop.voice, T = Shop.bird.voice, show = guideOn();
   const ww = w*0.56, cy = h/2, amp = h*0.34;
   g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(8, cy); g.lineTo(ww - 4, cy); g.stroke();
   const line = (wave, col, dash, lw)=>{ g.strokeStyle = col; g.lineWidth = lw; dashed(g, dash); g.beginPath(); for (let i = 0; i <= 120; i++){ const u = i/120, y = cy - waveAt(wave, u*2 + 0.0001)*amp; if (i) g.lineTo(10 + u*(ww - 20), y); else g.moveTo(10 + u*(ww - 20), y); } g.stroke(); dashed(g, false); };
@@ -255,7 +257,7 @@ function camPts(v, G){
   return {xa, xd, ys, xr};
 }
 function drawCam(){
-  const {g, w, h} = scopeCtx($('scCam')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard, G = camGeom(w, h);
+  const {g, w, h} = scopeCtx($('scCam')), v = Shop.voice, T = Shop.bird.voice, show = guideOn(), G = camGeom(w, h);
   g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(G.x0 + G.PW, G.bot); g.stroke();
   g.setLineDash([2, 3]); g.beginPath(); g.moveTo(G.relX, G.top - 6); g.lineTo(G.relX, G.bot); g.stroke(); g.setLineDash([]);
   g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center';
@@ -326,7 +328,7 @@ function bindCam(c){
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 function drawMot(){
-  const {g, w, h} = scopeCtx($('scMot')), v = Shop.voice, T = Shop.bird.voice, show = Shop.heard, cy = h/2 + 5;
+  const {g, w, h} = scopeCtx($('scMot')), v = Shop.voice, T = Shop.bird.voice, show = guideOn(), cy = h/2 + 5;
   const wav = (L, col, dash)=>{ g.strokeStyle = col; g.lineWidth = 2; dashed(g, dash); g.beginPath();
     for (let i = 0; i <= 160; i++){ const u = i/160, t = u*1.0, on = L.to !== 'none', y = on ? Math.sin(t*Math.PI*2*L.rate)*L.depth*(h*0.36) : 0; if (i) g.lineTo(10 + u*(w - 20), cy - y); else g.moveTo(10 + u*(w - 20), cy - y); }
     g.stroke(); dashed(g, false); };
@@ -341,7 +343,8 @@ function drawMot(){
 /* ---- 似ている度 ---- */
 function refreshSim(){
   const s = similarity(Shop.bird, Shop.voice); Shop.sim = s;
-  const show = Shop.heard, ok = s.total >= 0.8 - 1e-9;
+  if (Shop.bird.free){ $('btnToPlay').disabled = false; return; }
+  const show = guideOn(), ok = s.total >= 0.8 - 1e-9;
   $('simPct').textContent = show ? pct(s.total) + '%' : '？'; $('simPct').classList.toggle('ok', show && ok);
   $('simFill').style.width = show ? pct(s.total) + '%' : '0%';
   for (const x of s.parts){
@@ -349,7 +352,7 @@ function refreshSim(){
     const l = $('lamp_' + x.p); if (l) l.setAttribute('fill', col);
     const tl = $('tlamp_' + x.p); if (tl) tl.style.background = col;
   }
-  $('btnToPlay').disabled = !(show && ok);
+  $('btnToPlay').disabled = Shop.bird.blind ? !Shop.heard : !(show && ok);
   if (show && ok && !save.matched[Shop.bird.id]) { save.matched[Shop.bird.id] = true; persist(); toast('声が似てきた。鳴き交わしに進める'); }
 }
 
