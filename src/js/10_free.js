@@ -115,9 +115,25 @@ function freeMidi(){
   const u32 = n=>[n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255];
   return new Uint8Array([0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, PPQ >> 8, PPQ & 255, 0x4D, 0x54, 0x72, 0x6B, ...u32(tr.length), ...tr]);
 }
-function freeSave(){
+// 無圧縮の zip に1ファイルだけ入れる（アーティファクトの中では .mid を直に渡せないため）
+function zipOne(name, data){
+  let c, crc = ~0; for (const b of data){ c = (crc ^ b) & 255; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } crc = ~crc >>> 0;
+  const nm = new TextEncoder().encode(name), u16 = n=>[n & 255, n >> 8 & 255], u32 = n=>[n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255];
+  const com = [...u16(20), 0, 0, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), 0, 0];
+  const loc = [0x50, 0x4B, 3, 4, ...com, ...nm], cen = [0x50, 0x4B, 1, 2, ...u16(20), ...com, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...nm];
+  const end = [0x50, 0x4B, 5, 6, 0, 0, 0, 0, 1, 0, 1, 0, ...u32(cen.length), ...u32(loc.length + data.length), 0, 0];
+  return new Uint8Array([...loc, ...data, ...cen, ...end]);
+}
+async function freeSave(){
   if (!Free.rec.length) return;
-  const url = URL.createObjectURL(new Blob([freeMidi()], {type:'audio/midi'})), a = document.createElement('a');
-  a.href = url; a.download = 'otoutsushi_' + Free.bird.song + '.mid'; document.body.appendChild(a); a.click(); a.remove();
+  const name = 'otoutsushi_' + Free.bird.song, mid = freeMidi();
+  const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(()=>null) : null;
+  if (dl){
+    try { await dl.save({filename:name + '.zip', data:new Blob([zipOne(name + '.mid', mid)], {type:'application/zip'})}); }
+    catch (e) { if (e && e.code !== 'declined') toast('書き出せなかった'); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([mid], {type:'audio/midi'})), a = document.createElement('a');
+  a.href = url; a.download = name + '.mid'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 4000);
 }

@@ -35,7 +35,7 @@ function pulseLogo(){
   const b = Music.beat(), k = b < 0 ? 0 : Math.exp(-(b - Math.floor(b))*5)*(Math.floor(b)%4 === 0 ? 1 : 0.55);
   if (Math.abs(k - logoK) > 0.004) { logoK = k; $('logoMain').style.setProperty('--pulse', (1 + 0.022*k).toFixed(4)); }
 }
-window.__ou = {BIRDS, SONGS, TEX, makeBird, placeBird, Free, FREE_BIRD, goFree, goFreeShop, freeMidi, freeStart, freeStop, freeDown, freeUp, seatAt, backSeatAt, SEAT, FLOCK_SEATS, FACE_RIGHT, save, Play, Shop, Sound, Music, stage, buildStage, similarity, parsePhrase, groupNotes, goTitle, goForest, goMeet, goShop, goPlay, finishPlay,
+window.__ou = {BIRDS, SONGS, TEX, makeBird, placeBird, Free, FREE_BIRD, goFree, goFreeShop, freeMidi, zipOne, freeStart, freeStop, freeDown, freeUp, seatAt, backSeatAt, SEAT, FLOCK_SEATS, FACE_RIGHT, save, Play, Shop, Sound, Music, stage, buildStage, similarity, parsePhrase, groupNotes, goTitle, goForest, goMeet, goShop, goPlay, finishPlay,
   press, release, setView, view, camera, scoreNow, react, singAt, passer, get screen(){ return screen; }};
 loadAssets().then(()=>{
   measureBird(); setupStage(); resize(); bindUI(); bindPlayInput();
