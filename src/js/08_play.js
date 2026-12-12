@@ -426,7 +426,7 @@ const padRnd = mulberry(91);
 function buildKeys(st){
   Play.keys = [...new Set(st.groups.filter(g=>g.role === 'resp').flatMap(g=>g.notes.map(n=>n.midi)))].sort((a, b)=>a - b);
   Play.keyTol = Math.floor(Play.keys.length/4);
-  Play.padFx = [];
+  Play.padFx = []; Play.glows = new Map(); Play.glowT = 0;
   keysEl.innerHTML = '<canvas id="padCv"></canvas>'; padCv = $('padCv'); padG = padCv.getContext('2d', {alpha:false});
 }
 function keyAt(x){
@@ -444,6 +444,26 @@ function padBurst(i, col, big){
   Play.padFx.push({i, t, ring:true, col});
 }
 function flashKey(i){ padBurst(i, [229, 138, 116], false); }
+// 光は ImageData に画素で書く（不透明。RGB を地の色に足すだけで、アルファは常に 255）。
+// 縁が出ないよう、明るさは中心からの距離のガウスで、ほぼ 0 になるところまで描く。正円。
+// 粗い格子（4px）で計算して、なめらかに引き伸ばして貼る
+let glowCv = null, glowG = null, glowImg = null;
+function drawGlows(g, y){
+  if (!Play.glows.size) return;
+  const S = 4, w = Math.ceil(PW/S) + 1, h = Math.ceil(PH/S) + 1;
+  if (!glowCv){ glowCv = document.createElement('canvas'); glowG = glowCv.getContext('2d', {alpha:false}); }
+  if (glowCv.width !== w || glowCv.height !== h){ glowCv.width = w; glowCv.height = h; glowImg = glowG.createImageData(w, h); }
+  const d = glowImg.data, L = [...Play.glows.values()].map(q=>({x:keyX(q.i)/S, s:q.rad*1.35/S, a:q.peak*q.lv*q.lv*(3 - 2*q.lv), c:q.col}));
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++){
+    let r = PAD_BG[0], gg = PAD_BG[1], b = PAD_BG[2];
+    for (const q of L){ const dx = px - q.x, dy = py - y/S, e = q.a*Math.exp(-(dx*dx + dy*dy)/(q.s*q.s)); if (e < 0.001) continue;
+      r += (q.c[0] - PAD_BG[0])*e; gg += (q.c[1] - PAD_BG[1])*e; b += (q.c[2] - PAD_BG[2])*e; }
+    const o = (py*w + px)*4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+  }
+  glowG.putImageData(glowImg, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(glowCv, 0, 0, w*S, h*S);
+}
 function updateKeys(th){
   if (!padCv) return;
   const r = keysEl.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -451,25 +471,29 @@ function updateKeys(th){
   PW = r.width; PH = r.height; PDPR = dpr;
   const g = padG, n = Play.keys.length, st = Play.st, idx = m=>Play.keys.indexOf(m), y = PH*0.5, nowP = performance.now();
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = mix([0, 0, 0], 0); g.fillRect(0, 0, PW, PH);
-  // 線と、高さの名前（目安。区切りの箱は描かない）
-  g.fillStyle = '#6f6650'; g.fillRect(8, y - 1, PW - 16, 2);
-  g.font = '600 10px ' + FONT; g.textAlign = 'center';
-  for (let i = 0; i < n; i++){ const x = keyX(i); g.fillStyle = '#5a5548'; g.fillRect(Math.round(x), y - 4, 1, 8); g.fillStyle = '#7d776a'; g.fillText(KEY_NAME[Play.keys[i]%12], x, PH - 8); }
-  // やわらかい光：外から内へ細かく重ね、明るさはなだらかに（ガウスの形）。縁が立たないので丸いボタンに見えない
-  const glow = (i, col, rad, peak)=>{ if (i < 0) return; const x = keyX(i), R = rad*2.2, P = peak == null ? 0.55 : peak;
-    for (let k = 24; k >= 1; k--){ const r = R*k/24, e = P*Math.exp(-3.2*(r/R)*(r/R)); g.fillStyle = mix(col, e); g.beginPath(); g.ellipse(x, y, r*1.35, r, 0, 0, Math.PI*2); g.fill(); } };
+  // やわらかい光：光ごとに明るさを持ち、ふわっと点いてゆっくり消える（点くのに約0.1秒、消えるのに約0.35秒）
+  if (!Play.glows) Play.glows = new Map();
+  for (const q of Play.glows.values()) q.on = false;
+  const glow = (i, col, rad, peak, key)=>{ if (i < 0) return; const id = key + i; let q = Play.glows.get(id);
+    if (!q){ q = {i, col, rad, peak, lv:0}; Play.glows.set(id, q); } q.on = true; q.col = col; q.rad = rad; q.peak = peak; };
   // 次に押す高さ（金）。そらでの節は出さない
   const c = Play.cur;
   if (!(c && c.g && c.g.held)){
     const ng = st.groups.find(q=>q.role === 'resp' && !q.press && tOf(q.b0) > th - PRESS_WIN.catch);
-    if (ng && tOf(ng.b0) - th < 1.4 && !ng.sec.memory){ const u = 1 - clamp((tOf(ng.b0) - th)/1.4, 0, 1); glow(idx(ng.notes[0].midi), [236, 201, 122], 10 + 10*u, 0.25 + 0.35*u); }
+    if (ng && tOf(ng.b0) - th < 1.4 && !ng.sec.memory){ const u = 1 - clamp((tOf(ng.b0) - th)/1.4, 0, 1); glow(idx(ng.notes[0].midi), [236, 201, 122], 10 + 10*u, 0.25 + 0.35*u, 'n'); }
   }
   // お手本の番：鳥がいま鳴らしている高さを、鳥の色で
   const cg = st.groups.find(q=>q.role === 'call' && th >= tOf(q.b0) && th < tOf(q.bEnd));
-  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; glow(idx(cg.notes[i].midi), rgbOf(Play.bird.color), 18, 0.6); }
+  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; glow(idx(cg.notes[i].midi), rgbOf(Play.bird.color), 18, 0.6, 'c'); }
   // 押している指
-  for (const i of Play.fing.values()) glow(i, [255, 243, 207], 16, 0.5);
+  for (const i of Play.fing.values()) glow(i, [255, 243, 207], 16, 0.5, 'f');
+  const dt = Math.min(0.1, Play.glowT ? (nowP - Play.glowT)/1000 : 0); Play.glowT = nowP;
+  for (const [id, q] of Play.glows){ q.lv += ((q.on ? 1 : 0) - q.lv)*(1 - Math.exp(-dt/(q.on ? 0.07 : 0.22))); if (!q.on && q.lv < 0.004) Play.glows.delete(id); }
+  drawGlows(g, y);
+  // 線と、高さの名前（目安。区切りの箱は描かない）。光の上に描く
   g.fillStyle = '#6f6650'; g.fillRect(8, y - 1, PW - 16, 2);
+  g.font = '600 10px ' + FONT; g.textAlign = 'center';
+  for (let i = 0; i < n; i++){ const x = keyX(i); g.fillStyle = '#5a5548'; g.fillRect(Math.round(x), y - 4, 1, 8); g.fillStyle = '#7d776a'; g.fillText(KEY_NAME[Play.keys[i]%12], x, PH - 8); }
   // 光の粒
   Play.padFx = Play.padFx.filter(p=>nowP - p.t < 560);
   for (const p of Play.padFx){
