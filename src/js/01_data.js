@@ -267,5 +267,5 @@ const PANPIPE = [[0, 0.125, 91, 62], [0.125, 0.125, 93, 66], [0.25, 0.125, 95, 7
 const TICKS = 480;   // 4分音符の刻み（記録の表示に使う）
 // 自由に弾く：お手本のない工房と、森の鳥の曲に合わせて弾く遊び場（2026-12-12、N の注文）。
 // 工房では、この「鳥」を相手にする（お手本は出さない。voice は似ている度の計算が壊れないための置き物）。
-const FREE_BIRD = {id:'free', name:'メカバード', free:true, song:'twinkle', parts:['osc', 'cam', 'motor'], voice:MECHA_VOICE};
+const FREE_BIRD = {id:'free', name:'メカバード', free:true, color:'#c9a35a', song:'twinkle', parts:['osc', 'cam', 'motor'], voice:MECHA_VOICE};
 const SHELF_MAX = 6;   // 声の棚に置ける数

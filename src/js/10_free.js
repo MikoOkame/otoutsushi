@@ -1,11 +1,16 @@
 /* =====================================================================
-   10. 自由に弾く
-   工房で作った声を「声の棚」にしまい、群れの鳥の曲（伴奏と、鳥の呼び）に合わせて自由に弾く。判定も点もない。
-   押せる高さは、その曲の旋律に出てくる高さだけ（曲の調の音なので、どこを押しても外れない）。
-   弾いたものは MIDI に書き出せる（16分にクオンタイズ。強さは 100 に固定。乱数は使わない）。
+   10. 自由に弾く（重ねる）
+   群れの鳥とメカバードが、それぞれ1つずつ旋律を覚えて、輪のように繰り返す。伴奏はない。
+   ・曲をえらぶと、調（音階）・テンポ・拍子・輪の長さ（その曲の最初の節。4〜10秒に収まるよう倍・半分にする）が決まる。
+   ・押せる音は、その調の音階の7音×2オクターブ。
+   ・鳥は自分の声で歌う。声を作れるのはメカバードだけ（工房の自由モード）。
+   ・覚えさせる：次の輪の頭から1周ぶんを、16分に寄せて上書きする。強さは FREE_VEL に固定（乱数は使わない）。
    ===================================================================== */
-const Free = {on:false, bird:null, voice:null, t0:0, spb:0.5, st:null, live:new Map(), rec:[], keys:[]};
+const FREE_VEL = 96;
+const Free = {src:null, playing:false, t0:0, cur:0, sd:0.125, spb:0.5, beats:4, bars:2, steps:32, keys:[], minor:false,
+  sel:'free', arm:null, recK:null, rec:[], live:new Map(), forget:0};
 const freeVoice = ()=>myVoice(FREE_BIRD);
+const KEY_JA = ['ハ', '嬰ハ', 'ニ', '変ホ', 'ホ', 'ヘ', '嬰ヘ', 'ト', '変イ', 'イ', '変ロ', 'ロ'];   // 調の名前
 
 /* ---- 声の棚（工房の自由モード） ---- */
 function renderShelf(){
@@ -24,72 +29,173 @@ function renderShelf(){
 }
 function goFreeShop(){ goShop(FREE_BIRD); }
 
-/* ---- 弾く画面 ---- */
+/* ---- 記録：曲ごとに、鳥ごとの旋律 ---- */
+function freeData(){ const d = save.free = save.free || {}; d.sets = d.sets || {}; if (d.tick === undefined) d.tick = true; return d; }
+function freeTrack(id){ const d = freeData(), k = Free.src.song, set = d.sets[k] = d.sets[k] || {}; return set[id] = set[id] || {notes:[], mute:false}; }
 const freeSongs = ()=>BIRDS.filter((b, i)=>i === 0 || save.joined[b.id]);
+const freeCast = ()=>[FREE_BIRD, ...BIRDS.filter(b=>save.joined[b.id])];   // 重ねる鳥：群れの鳥と、メカバード
+const castVoice = b=>b.free ? freeVoice() : b.voice;
+const castDeck = b=>b.free ? 'mecha' : 'bird';
+const castObj = b=>b.free ? stage.mecha : birdObj(b);
+const castOf = id=>freeCast().find(b=>b.id === id) || FREE_BIRD;
+
+/* ---- 曲から：音階・テンポ・拍子・輪の長さ ---- */
+function freeUse(b){
+  const song = SONGS[b.song], spb = 60/song.bpm, ch = parseChord(song.acc.end);
+  const minor = ch.pcs.includes((ch.root + 3)%12) && !ch.pcs.includes((ch.root + 4)%12);
+  const iv = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11], lo = 60 + ch.root;
+  let bars = Math.max(1, Math.round(parsePhrase(song.phrases[0], song).beats/song.beats));
+  while (bars*song.beats*spb < 4) bars *= 2;
+  while (bars > 1 && bars*song.beats*spb > 10) bars = Math.ceil(bars/2);
+  Object.assign(Free, {src:b, spb, sd:spb/4, beats:song.beats, bars, steps:bars*song.beats*4, minor,
+    keys:[0, 1].flatMap(o=>iv.map(i=>lo + o*12 + i))});
+  freeData().src = b.song; persist();
+}
+
+/* ---- 画面 ---- */
 function goFree(){
   if (Play.on) stopPlay(); freeStop(); Sound.stopAll(); hearGen++;
-  Free.voice = cloneVoice(freeVoice());
-  if (!Free.bird || !freeSongs().includes(Free.bird)) Free.bird = freeSongs()[0];
-  show('free'); setBand(0.42); Music.scene('shop');
-  setView({band:0.42, at:0.6, hw:0.9, hv:0.32, cx:0, cy:0.14, sway:0.02});
-  renderFree(); settle(Free.bird);
+  const list = freeSongs(), d = freeData();
+  freeUse(list.find(b=>b.song === d.src) || list[0]);
+  if (!freeCast().some(b=>b.id === Free.sel)) Free.sel = 'free';
+  show('free'); Music.scene('play');   // BGM は止める（重ねた歌と混ざるので）
+  renderFree(); settle(null);
+  fitToDock('free', flockView({at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.04}));
 }
 function renderFree(){
+  const song = SONGS[Free.src.song];
+  $('freeSub').textContent = KEY_JA[Free.keys[0]%12] + (Free.minor ? '短調' : '長調') + '・' + song.beats + '拍子・♩=' + song.bpm + '・' + Free.bars + '小節';
   const list = $('freeSongs'); list.innerHTML = '';
   for (const b of freeSongs()){
-    const c = el('button', 'chip' + (b === Free.bird ? ' on' : ''), SONGS[b.song].title);
+    const c = el('button', 'chip' + (b === Free.src ? ' on' : ''), SONGS[b.song].title);
     c.style.setProperty('--c', b.color);
-    c.addEventListener('click', ()=>{ if (Free.on) return; Free.bird = b; Sound.sfx.tap(); renderFree(); settle(b); });
+    c.addEventListener('click', ()=>{ if (b === Free.src) return; Sound.sfx.tap(); freeStop(); freeUse(b); renderFree(); });
     list.appendChild(c);
   }
-  // 押せる高さ：旋律に出てくる高さ（埋めの音もふくむ）
-  const st = buildStage(Free.bird, {callOnly:true});
-  Free.keys = [...new Set(st.groups.flatMap(g=>g.notes.concat(g.fills).map(n=>n.midi)))].sort((a, b)=>a - b);
   const pad = $('freeKeys'); pad.innerHTML = '';
-  Free.keys.forEach((m, i)=>{ const k = el('div', 'fkey' + (isBlack(m) ? ' blk' : ''), KEY_NAME[m%12]); k.dataset.i = i; pad.appendChild(k); });
-  $('btnFreeGo').textContent = Free.on ? '■ とめる' : '▶ 曲を流す';
-  $('btnFreeSave').disabled = !Free.rec.length;
-  freeRecLine();
-}
-// 記録の範囲：▶ を押してから、■ か曲の終わりまで。次に ▶ を押すと消える
-function freeRecLine(){
-  const r = Free.rec, n = r.length, sec = n ? Math.round(Math.max(...r.map(x=>x.b + x.len))*Free.spb) : 0;
-  $('freeRec').textContent = Free.on ? '● 記録中　' + n + '音' : n ? '記録 ' + n + '音・' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2, '0') : '';
-}
-function freeStart(){
-  const b = Free.bird, st = buildStage(b, {callOnly:true}); Free.st = st; Free.spb = st.spb; Free.rec = []; Free.on = true;
-  Free.t0 = Sound.now() + 0.6;
-  const tOfF = x=>Free.t0 + x*st.spb;
-  // 鳥の呼びだけを歌う。返しの間は、伴奏の上で自由に
-  for (const g of st.groups) if (g.role === 'call'){
-    Sound.at(tOfF(g.b0) - 0.08, ()=>{ if (Free.on) Sound.phrase('bird', b.voice, g.notes.map(n=>({midi:n.midi, t:tOfF(n.b)})), tOfF(g.bEnd), g.vel); });
-    singAt(stage.forest, tOfF(g.b0), tOfF(g.bEnd));
+  for (const i of [7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3, 4, 5, 6]){   // 上の段が高いオクターブ
+    const m = Free.keys[i], k = el('div', 'fkey' + (i >= 7 ? ' hi' : ''), KEY_NAME[m%12]); k.dataset.i = i; pad.appendChild(k);
   }
-  Music.playAcc(st, Free.t0);
-  const end = (st.totalBeats + st.outroBeats)*st.spb + 0.8;
-  clearTimeout(Free.endT); Free.endT = setTimeout(()=>{ if (Free.on) { freeStop(); renderFree(); } }, (Free.t0 - Sound.now() + end)*1000);
-  renderFree();
+  const bar = $('freeBeats'); bar.innerHTML = '';
+  for (let j = 0; j < Free.bars*Free.beats; j++) bar.appendChild(el('i', j%Free.beats ? '' : 'bar'));
+  renderCast(); renderTransport();
+}
+function renderTransport(){
+  $('btnFreeGo').textContent = Free.playing ? '■ とめる' : '▶ 流す';
+  const on = freeData().tick; $('btnFreeTick').textContent = 'METRONOME ' + (on ? 'ON' : 'OFF'); $('btnFreeTick').classList.toggle('off', !on);
+}
+function renderCast(){
+  const box = $('freeCast'); box.innerHTML = '';
+  for (const b of freeCast()){
+    const tr = freeTrack(b.id), c = el('button', 'fcard' + (b.id === Free.sel ? ' on' : '') + (tr.mute ? ' mute' : '') + (Free.arm === b.id ? ' arm' : ''));
+    c.style.setProperty('--c', b.color);
+    c.appendChild(el('b', '', b.name));
+    c.appendChild(el('span', '', Free.arm === b.id ? '●' : tr.mute ? '休み' : tr.notes.length ? tr.notes.length + '音' : '—'));
+    c.addEventListener('click', ()=>{ if (Free.sel === b.id) return; Sound.sfx.tap(); if (Free.arm) freeDisarm(); Free.sel = b.id; Free.forget = 0; renderCast(); });
+    box.appendChild(c);
+  }
+  const b = castOf(Free.sel), tr = freeTrack(b.id), acts = $('freeActs'); acts.innerHTML = '';
+  const act = (label, fn, cls)=>{ const x = el('button', 'pill sm' + (cls ? ' ' + cls : ''), label); x.addEventListener('click', ()=>{ Sound.sfx.tap(); fn(); }); acts.appendChild(x); return x; };
+  act(Free.arm ? 'やめる' : '● 覚えさせる', ()=>Free.arm ? freeDisarm() : freeArm(b.id), 'rec');
+  act(tr.mute ? '鳴かせる' : '黙らせる', ()=>{ tr.mute = !tr.mute; persist(); renderCast(); });
+  const fg = act(Free.forget ? 'もう一度で忘れる' : '忘れさせる', ()=>{
+    if (!Free.forget){ Free.forget = setTimeout(()=>{ Free.forget = 0; renderCast(); }, 2500); renderCast(); return; }
+    clearTimeout(Free.forget); Free.forget = 0; tr.notes = []; persist(); renderCast();
+  });
+  fg.disabled = !tr.notes.length;
+  if (b.free) act('声を作る', ()=>{ freeStop(); goFreeShop(); });
+  renderRoll();
+}
+// 選んだ鳥が覚えている旋律（輪の中の位置と高さ）
+function renderRoll(){
+  const roll = $('freeRoll'), b = castOf(Free.sel); roll.innerHTML = ''; roll.style.setProperty('--c', b.color);
+  for (const n of freeTrack(b.id).notes){
+    const i = Free.keys.indexOf(n.m), d = el('i');
+    d.style.left = (n.s/Free.steps*100) + '%'; d.style.width = (n.len/Free.steps*100) + '%';
+    d.style.bottom = (Math.max(0, i)/13*82) + '%'; roll.appendChild(d);
+  }
+}
+// 輪のどこにいるか
+function drawHead(){
+  const h = $('freeHead'), box = $('freeLoop');
+  if (!Free.playing){ h.style.opacity = 0; box.classList.remove('rec', 'wait'); return; }
+  const c = (Sound.heard() - Free.t0)/Free.sd, k = Math.floor(c/Free.steps), x = c < 0 ? 0 : (c/Free.steps - k);
+  h.style.opacity = 1; h.style.left = (x*100) + '%';
+  box.classList.toggle('rec', Free.arm != null && k === Free.recK); box.classList.toggle('wait', Free.arm != null && k < Free.recK);
+}
+
+/* ---- 流す（16分ずつ先読みして鳴らす） ---- */
+function freeStart(countIn){
+  if (Free.playing) return; Sound.init();
+  const pre = countIn ? Free.beats*4 : 0;
+  Free.playing = true; Free.cur = -pre; Free.t0 = Sound.now() + 0.12 + pre*Free.sd;
+  renderTransport();
+}
+function freeTick(){
+  if (!Free.playing) return;
+  const now = Sound.now(), lim = now + 0.25, tick = freeData().tick, cast = freeCast();
+  while (Free.t0 + Free.cur*Free.sd < lim){
+    const c = Free.cur, t = Free.t0 + c*Free.sd, s = ((c%Free.steps) + Free.steps)%Free.steps, k = Math.floor(c/Free.steps);
+    if (s%4 === 0 && (tick || c < 0)) Sound.sfx.tick(t, (s/4)%Free.beats === 0);
+    if (c >= 0) for (const b of cast){
+      const tr = freeTrack(b.id); if (tr.mute || (Free.arm === b.id && k === Free.recK)) continue;
+      for (const n of tr.notes) if (n.s === s){
+        const e = t + n.len*Free.sd*0.92, v = Sound.start(castDeck(b), castVoice(b), n.m, t, FREE_VEL);
+        Sound.stop(v, e); singAt(castObj(b), t, e);
+      }
+    }
+    Free.cur++;
+  }
+  if (Free.arm && Free.recK != null && now >= Free.t0 + (Free.recK + 1)*Free.steps*Free.sd) freeCommit();
 }
 function freeStop(){
-  if (!Free.on) return; Free.on = false; clearTimeout(Free.endT);
-  for (const [k, n] of Free.live) freeUp(k); Free.live.clear();
-  Music.stop(0.3); Sound.stopAll(); clearSing(stage.forest);
+  for (const k of [...Free.live.keys()]) freeUp(k);
+  freeDisarm(true);
+  if (!Free.playing) return;
+  Free.playing = false; Sound.stopAll();
+  for (const b of freeCast()) clearSing(castObj(b));
+  if (screen === 'free') renderTransport();
 }
-// 押す・離す（指ごとに別の声。和音も鳴らせる）
+
+/* ---- 覚えさせる：次の輪の頭から1周 ---- */
+function freeArm(id){
+  Free.arm = id; Free.rec = [];
+  if (!Free.playing){ freeStart(true); Free.recK = 0; }
+  else Free.recK = Math.floor((Sound.now() - Free.t0)/Free.sd/Free.steps) + 1;
+  renderCast();
+}
+function freeDisarm(quiet){ if (!Free.arm) return; Free.arm = null; Free.recK = null; Free.rec = []; if (!quiet) renderCast(); }
+function freeRecNote(n, tEnd){
+  if (!Free.arm || Free.recK == null || n.b.id !== Free.arm) return;
+  const r0 = Free.t0 + Free.recK*Free.steps*Free.sd, rel = (n.t - r0)/Free.sd;
+  if (rel < -0.5 || rel >= Free.steps - 0.5) return;
+  const s = Math.max(0, Math.round(rel));
+  Free.rec.push({s, len:clamp(Math.round((tEnd - n.t)/Free.sd), 1, Free.steps - s), m:n.m});
+}
+function freeCommit(){
+  const id = Free.arm, end = Free.t0 + (Free.recK + 1)*Free.steps*Free.sd;
+  for (const n of Free.live.values()) { freeRecNote(n, Math.min(Sound.now(), end)); n.done = true; }   // 押したままの音は、輪の終わりまでで入れる
+  const seen = new Set(), notes = Free.rec.filter(n=>{ const k = n.s + ':' + n.m; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b)=>a.s - b.s || a.m - b.m);
+  Free.arm = null; Free.recK = null; Free.rec = [];
+  if (notes.length){ freeTrack(id).notes = notes; persist(); }   // 何も弾かなかったら、前の旋律のまま
+  renderCast();
+}
+
+/* ---- 押す・離す（選んだ鳥の声で鳴る。指ごとに別の音） ---- */
 function freeDown(key, i){
   const m = Free.keys[i]; if (m == null) return;
   if (Free.live.has(key)) freeUp(key);
-  const t = Sound.now() + 0.004, v = Sound.start('mecha', Free.voice, m, t, 100);
-  Free.live.set(key, {v, m, t, i}); stage.mecha.holdSing = true;
-  $('freeKeys').children[i].classList.add('down');
+  const b = castOf(Free.sel), ob = castObj(b), t = Sound.now() + 0.004;
+  const v = Sound.start(castDeck(b), castVoice(b), m, t, FREE_VEL);
+  Free.live.set(key, {v, m, t, i, b, ob}); if (ob) ob.holdSing = true;
+  const k = $('freeKeys').querySelector('[data-i="' + i + '"]'); if (k) k.classList.add('down');
 }
 function freeUp(key){
   const n = Free.live.get(key); if (!n) return; Free.live.delete(key);
   const t = Sound.now(); Sound.stop(n.v);
-  if (Free.on && n.t >= Free.t0) Free.rec.push({b:(n.t - Free.t0)/Free.spb, len:(t - n.t)/Free.spb, m:n.m});
-  if (!Free.live.size){ stage.mecha.holdSing = false; stage.mecha.singUntil = Sound.heard() + 0.3; }
-  const k = $('freeKeys').children[n.i]; if (k && ![...Free.live.values()].some(x=>x.i === n.i)) k.classList.remove('down');
-  $('btnFreeSave').disabled = !Free.rec.length; freeRecLine();
+  if (!n.done) freeRecNote(n, t);
+  if (n.ob && ![...Free.live.values()].some(x=>x.ob === n.ob)){ n.ob.holdSing = false; n.ob.singUntil = Sound.heard() + 0.3; }
+  if (![...Free.live.values()].some(x=>x.i === n.i)){ const k = $('freeKeys').querySelector('[data-i="' + n.i + '"]'); if (k) k.classList.remove('down'); }
 }
 function bindFreePad(){
   const pad = $('freeKeys');
@@ -97,49 +203,10 @@ function bindFreePad(){
   pad.addEventListener('pointerdown', e=>{ e.preventDefault(); Sound.init(); const i = idx(e); if (i == null) return; try { pad.setPointerCapture(e.pointerId); } catch (x) {} freeDown('p' + e.pointerId, i); });
   pad.addEventListener('pointermove', e=>{ const n = Free.live.get('p' + e.pointerId); if (!n) return; const i = idx(e); if (i != null && i !== n.i) freeDown('p' + e.pointerId, i); });
   for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, e=>freeUp('p' + e.pointerId));
-  // キーボード：A S D F G H J K L ; の順に低い方から
-  const KB = 'asdfghjkl;';
-  addEventListener('keydown', e=>{ if (screen !== 'free' || e.repeat) return; const i = KB.indexOf(e.key.toLowerCase()); if (i >= 0 && i < Free.keys.length){ Sound.init(); freeDown('k' + e.key, i); } });
-  addEventListener('keyup', e=>{ if (screen === 'free') freeUp('k' + e.key); });
-}
-
-/* ---- MIDI に書き出す（SMF 形式0、4分音符＝480、16分にクオンタイズ） ---- */
-function freeMidi(){
-  const PPQ = 480, Q = PPQ/4, song = Free.st.song, vlq = n=>{ const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); return b; };
-  const ev = [];
-  for (const r of Free.rec){
-    const on = Math.max(0, Math.round(r.b*PPQ/Q)*Q), len = Math.max(Q, Math.round(r.len*PPQ/Q)*Q);
-    ev.push([on, 1, 0x90, r.m, 100], [on + len, 0, 0x80, r.m, 0]);
-  }
-  ev.sort((a, b)=>a[0] - b[0] || a[1] - b[1]);
-  const tempo = Math.round(60e6/song.bpm), den = 2;   // 4分音符を1拍とする拍子（2/4・3/4・4/4）
-  const tr = [0, 0xFF, 0x51, 3, tempo >> 16 & 255, tempo >> 8 & 255, tempo & 255, 0, 0xFF, 0x58, 4, song.beats, den, 24, 8];
-  const name = [...new TextEncoder().encode('MechaBird ' + Free.bird.song)];
-  tr.push(0, 0xFF, 0x03, ...vlq(name.length), ...name);
-  let last = 0; for (const [t, , st, m, v] of ev){ tr.push(...vlq(t - last), st, m, v); last = t; }
-  tr.push(0, 0xFF, 0x2F, 0);
-  const u32 = n=>[n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255];
-  return new Uint8Array([0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, PPQ >> 8, PPQ & 255, 0x4D, 0x54, 0x72, 0x6B, ...u32(tr.length), ...tr]);
-}
-// 無圧縮の zip に1ファイルだけ入れる（アーティファクトの中では .mid を直に渡せないため）
-function zipOne(name, data){
-  let c, crc = ~0; for (const b of data){ c = (crc ^ b) & 255; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } crc = ~crc >>> 0;
-  const nm = new TextEncoder().encode(name), u16 = n=>[n & 255, n >> 8 & 255], u32 = n=>[n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255];
-  const com = [...u16(20), 0, 0, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), 0, 0];
-  const loc = [0x50, 0x4B, 3, 4, ...com, ...nm], cen = [0x50, 0x4B, 1, 2, ...u16(20), ...com, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...nm];
-  const end = [0x50, 0x4B, 5, 6, 0, 0, 0, 0, 1, 0, 1, 0, ...u32(cen.length), ...u32(loc.length + data.length), 0, 0];
-  return new Uint8Array([...loc, ...data, ...cen, ...end]);
-}
-async function freeSave(){
-  if (!Free.rec.length) return;
-  const name = 'otoutsushi_' + Free.bird.song, mid = freeMidi();
-  const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(()=>null) : null;
-  if (dl){
-    try { await dl.save({filename:name + '.zip', data:new Blob([zipOne(name + '.mid', mid)], {type:'application/zip'})}); }
-    catch (e) { if (e && e.code !== 'declined') toast('書き出せなかった'); }
-    return;
-  }
-  const url = URL.createObjectURL(new Blob([mid], {type:'audio/midi'})), a = document.createElement('a');
-  a.href = url; a.download = name + '.mid'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+  // キーボード：下の段 A S D F G H J、上の段 Q W E R T Y U
+  const KB = 'asdfghjqwertyu';
+  addEventListener('keydown', e=>{ if (screen !== 'free' || e.repeat) return; const i = KB.indexOf(e.key.toLowerCase()); if (i >= 0){ Sound.init(); freeDown('k' + e.key.toLowerCase(), i); } });
+  addEventListener('keyup', e=>{ if (screen === 'free') freeUp('k' + e.key.toLowerCase()); });
+  setInterval(freeTick, 40);
+  (function loop(){ if (screen === 'free') drawHead(); requestAnimationFrame(loop); })();
 }

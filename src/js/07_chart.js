@@ -42,7 +42,7 @@ function groupNotes(notes){
   return groups;
 }
 // 1羽ぶんの段取り：はじめに1小節の刻み、そのあと「呼び（鳥）→ 返し（メカバード）」を節の数だけ、最後に1小節の締め
-function buildStage(bird, opt){
+function buildStage(bird){
   const song = SONGS[bird.song], spb = 60/song.bpm, countIn = song.beats;
   const sections = [], groups = []; let b = countIn;
   const mkGroup = (g, role, phrase, b0)=>{
@@ -63,7 +63,7 @@ function buildStage(bird, opt){
     const hn = song.harm && song.harm[pi] ? song.harm[pi].trim().split(/\s+/) : null;
     if (hn && hn.length !== ph.notes.length) throw new Error('ハモりの音の数が節と合わない（第' + (pi + 1) + '節：' + hn.length + '／' + ph.notes.length + '）');
     ph.notes.forEach((n, i)=>{ n.harm = hn ? noteNum(hn[i]) : null; });
-    for (const role of opt && opt.callOnly ? ['call'] : ['call', 'resp']){
+    for (const role of ['call', 'resp']){
       sections.push({role, phrase:pi, b0:b, b1:b + ph.beats});
       // 返しでは「*」の音（埋め）を押さない。直前の押す音の組に付け、押せたら自動で鳴らす（細かい音の多い曲で、骨組みだけを押す）
       const src = role === 'resp' ? ph.notes.filter(n=>!n.fill) : ph.notes;

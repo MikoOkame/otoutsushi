@@ -224,9 +224,8 @@ function bindUI(){
   on('btnShopBack', ()=>{ Sound.sfx.tap(); if (Shop.bird && Shop.bird.free) return goFree(); goForest(); });
   on('btnFree', ()=>{ Sound.sfx.tap(); goFree(); });
   on('btnFreeBack', ()=>{ Sound.sfx.tap(); freeStop(); goForest(); });
-  on('btnFreeGo', ()=>{ Sound.sfx.tap(); if (Free.on) { freeStop(); renderFree(); } else freeStart(); });
-  on('btnFreeVoice', ()=>{ Sound.sfx.tap(); freeStop(); goFreeShop(); });
-  on('btnFreeSave', ()=>{ Sound.sfx.tap(); freeSave(); });
+  on('btnFreeGo', ()=>{ Sound.sfx.tap(); if (Free.playing) freeStop(); else freeStart(true); });
+  on('btnFreeTick', ()=>{ Sound.sfx.tap(); const d = freeData(); d.tick = !d.tick; persist(); renderTransport(); });
   bindFreePad();
   on('btnHearT', ()=>hearTarget());
   on('btnHearM', ()=>hearMine());
