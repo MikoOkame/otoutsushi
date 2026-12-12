@@ -155,8 +155,9 @@ function updatePasser(dt, allow){
 
 /* ---- 枝の上の席 ---- */
 const SEAT = {forest:new V3(-0.5, 0, 0), mecha:new V3(0.5, 0, 0)};
-// 仲間になった鳥が座る席（メカバードの右と、左の奥）
-const FLOCK_SEATS = [new V3(1.08, -0.03, -0.05), new V3(-1.1, -0.04, -0.07), new V3(1.62, -0.02, -0.12), new V3(-1.66, -0.07, -0.13)];
+// 仲間になった鳥が座る席（メカバードの右と、左の奥。八羽になったときのために、さらに外と奥に三つ）
+const FLOCK_SEATS = [new V3(1.08, -0.03, -0.05), new V3(-1.1, -0.04, -0.07), new V3(1.62, -0.02, -0.12), new V3(-1.66, -0.07, -0.13),
+  new V3(2.12, -0.05, -0.2), new V3(-2.16, -0.08, -0.2), new V3(0.02, 0, -0.42)];
 const FACE_RIGHT = Math.PI/2, FACE_LEFT = -Math.PI/2, FACE_FRONT = 0;
 // 枝の高さ（x に合わせて、枝の芯の少し上）
 function perchY(x){ return -0.035 - 0.0068*x*x + 0.055; }

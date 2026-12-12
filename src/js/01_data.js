@@ -10,23 +10,31 @@ const MECHA_VOICE = {wave:'sawtooth', a:0.005, d:0.3, s:0.6, r:0.1, lfo:{to:'non
 const LFO_PITCH_CENTS = 100, LFO_AMP = 0.6;
 
 // parts：この鳥のときに開けられる部品（osc 発振器・cam カム・motor 揺らぎモーター）。ふいごは開けずに、カムとモーターで動く。
-const BIRDS = [
+// 並びがステージの順（2026-12-12、N が確定）。鳥は shared/bird/ のサンドボックスの鳥。
+// 新しい5羽（みなと・きなこ・あめ・もも・つき）は、節（SONGS）ができるまで森に出さない（下の BIRDS で外す）。
+const BIRDS_ALL = [
   {id:'hoshi', name:'ほし', tex:'10_hoshi', color:'#f0c95a', song:'twinkle', parts:['osc'],
    voice:{wave:'sine', a:0.02, d:0.25, s:0.7, r:0.25, lfo:{to:'none', rate:5, depth:0.5}},
    meet:'夜明け前の枝で、ほしが歌っている。\nまるい、やわらかい声だ。',
    hint:'発振器の形を変えて、ほしの声に似せよう。',
    joined:'ほしが、となりの枝に来てくれた。'},
+  {id:'minato', name:'みなと', tex:'05_minato', color:'#7ccbbd', song:'kaeru', parts:['osc', 'cam', 'motor'], voice:null},   // 声・語り・節はまだ
   {id:'sumire', name:'すみれ', tex:'04_sumire', color:'#b49ad6', song:'cuckoo', parts:['osc', 'cam'],
    voice:{wave:'triangle', a:0.01, d:0.18, s:0.35, r:0.2, lfo:{to:'none', rate:5, depth:0.5}},
    meet:'森の奥から、すみれの声がする。\n短く切って、間をあけて鳴く。',
    hint:'カムの棒を動かして、すみれの鳴き方に合わせよう。',
    joined:'すみれが、群れに加わった。'},
+  {id:'kinako', name:'きなこ', tex:'07_kinako', color:'#d8b777', song:'yorokobi', parts:['osc', 'cam', 'motor'], voice:null},   // 声・語り・節はまだ
+  {id:'ame', name:'あめ', tex:'09_ame', color:'#a7a6c8', song:'unmei', parts:['osc', 'cam', 'motor'], voice:null},   // 声・語り・節はまだ
   {id:'kurumi', name:'くるみ', tex:'08_kurumi', color:'#7fcfa4', song:'torisashi', parts:['osc', 'cam', 'motor'],
    voice:{wave:'square', a:0.03, d:0.2, s:0.65, r:0.15, lfo:{to:'pitch', rate:6, depth:0.35}},
    meet:'くるみは、鳥刺しの歌を覚えている。\n声がかすかに震えている。',
    hint:'揺らぎモーターをつないで、くるみの声の震えに合わせよう。',
    joined:'くるみが、群れに加わった。'},
+  {id:'momo', name:'もも', tex:'03_momo', color:'#efa9b6', song:'haru', parts:['osc', 'cam', 'motor'], voice:null},   // 声・語り・節はまだ
+  {id:'tsuki', name:'つき', tex:'11_tsuki', color:'#a6d3e6', song:'canon', parts:['osc', 'cam', 'motor'], voice:null},   // 声・語り・節はまだ
 ];
+
 
 /* ---- 曲 ----
    1節＝鳥が歌う「呼び」と、メカバードが返す「返し」で一組。phrases はその節の並び。
@@ -123,4 +131,17 @@ const ACC_STYLE = {
 };
 // パンフルートの合いの手（楽譜：32分のソ・ラ・シ・ドから、次の小節の頭の8分のレへ。8va）
 const PANPIPE = [[0, 0.125, 91, 62], [0.125, 0.125, 93, 66], [0.25, 0.125, 95, 70], [0.375, 0.125, 96, 74], [0.5, 0.5, 98, 84]];
+// 節（呼びと返しの区切り・ハモり・伴奏）がまだの曲。旋律の元は otoutsushi/midi/ の MIDI（N が確かめたもの）。
+// bpm・拍子は MIDI と同じ。by は森の一覧と記録に出す出典。
+const SONG_SRC = {
+  kaeru:{title:'かえるの合唱', by:'ドイツ民謡', bpm:100, beats:4, midi:'otoutsushi/midi/kaeru.mid'},
+  yorokobi:{title:'喜びの歌', by:'ベートーヴェン 交響曲第9番 第4楽章（1824年）より', bpm:160, beats:4, midi:'otoutsushi/midi/yorokobi.mid'},
+  unmei:{title:'運命', by:'ベートーヴェン 交響曲第5番 第1楽章（1808年）より', bpm:168, beats:2, midi:'otoutsushi/midi/unmei.mid'},
+  haru:{title:'春', by:'ヴィヴァルディ《四季》「春」第1楽章（1725年）より', bpm:100, beats:4, midi:'otoutsushi/midi/haru.mid'},
+  canon:{title:'カノン', by:'パッヘルベル（17世紀）', bpm:60, beats:4, midi:'otoutsushi/midi/canon.mid'},
+  // かっこう（今の SONGS.cuckoo）は、ドイツ民謡《かっこう》に差し替える。旋律の元は kakkou.mid、bpm 120
+  kakkou:{title:'かっこう', by:'ドイツ民謡', bpm:120, beats:3, midi:'otoutsushi/midi/kakkou.mid'},
+};
+const SONG_READY = id=>!!(SONGS[id] && SONGS[id].phrases);
+const BIRDS = BIRDS_ALL.filter(b=>SONG_READY(b.song));
 const TICKS = 480;   // 4分音符の刻み（記録の表示に使う）

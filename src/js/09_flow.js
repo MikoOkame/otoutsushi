@@ -50,7 +50,8 @@ function goTitle(){
 }
 
 /* ---- 森（鳥をえらぶ） ---- */
-const SHORT = {twinkle:'フランス民謡', cuckoo:'サン＝サーンスのカッコウの声より', torisashi:'モーツァルト《魔笛》より'};
+const SHORT = {twinkle:'フランス民謡', cuckoo:'サン＝サーンスのカッコウの声より', torisashi:'モーツァルト《魔笛》より',
+  kaeru:'ドイツ民謡', kakkou:'ドイツ民謡', yorokobi:'ベートーヴェン 交響曲第9番より', unmei:'ベートーヴェン 交響曲第5番より', haru:'ヴィヴァルディ《四季》より', canon:'パッヘルベル'};
 function renderForest(){
   const list = $('birdList'); list.innerHTML = '';
   BIRDS.forEach((b, i)=>{
