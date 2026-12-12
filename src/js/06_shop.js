@@ -308,7 +308,7 @@ function bindCam(c){
     if (x < G.x0 + 50 && Math.abs(P.ys - y) < 12) cands[3][1] = 0;
     cands.sort((p, q)=>p[1] - q[1]);
     if (cands[0][1] > 22) return;
-    drag = cands[0][0]; camDrag = drag; drawCam(); c.setPointerCapture(e.pointerId); e.preventDefault(); notch = ''; camLoopStart();
+    drag = cands[0][0]; camDrag = drag; drawCam(); c.setPointerCapture(e.pointerId); e.preventDefault(); notch = '';
   });
   c.addEventListener('pointermove', e=>{
     if (!drag) return; const [x, y, w, h] = pos(e), G = camGeom(w, h), v = Shop.voice;
@@ -321,7 +321,7 @@ function bindCam(c){
     if (nk !== notch) { if (notch) Sound.sfx.ratchet(); notch = nk; }
     changed(false);
   });
-  const up = ()=>{ if (drag) { drag = null; camDrag = null; camLoopStop(); drawCam(); } };   // いま鳴っている一音は最後まで鳴らす
+  const up = ()=>{ if (drag) { drag = null; camDrag = null; drawCam(); camNote('me'); } };   // 離したときに一音だけ鳴らす（つかんでいる間のくり返しは、うるさいので 2026-12-12 にやめた）   // いま鳴っている一音は最後まで鳴らす
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 function drawMot(){
