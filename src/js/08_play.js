@@ -29,7 +29,10 @@ const tOf = b=>Play.t0 + b*Play.st.spb;   // 拍 → 音の時刻
 function startPlay(bird){
   Sound.init(); Sound.stopAll();
   const st = buildStage(bird), spb = st.spb, bi = birdIndex(bird.id);
-  for (const s of st.sections){ s.harm = false; s.rated = false; s.memory = bi >= 1 && s.role === 'resp' && s.phrase === st.phrases - 1; }
+  // そらで：最後の節。ただし埋め（*）のある節は、聞こえる音と音符が一致しないので外し、その前で埋めのない最後の節にする（2026-12-12、N の注文）
+  const hasFill = pi=>st.groups.some(g=>g.role === 'resp' && g.phrase === pi && g.fills.length);
+  let memP = st.phrases - 1; while (memP >= 0 && hasFill(memP)) memP--;
+  for (const s of st.sections){ s.harm = false; s.rated = false; s.memory = bi >= 1 && s.role === 'resp' && s.phrase === memP; }
   for (const g of st.groups) g.sec = st.sections.find(s=>s.role === g.role && s.phrase === g.phrase);
   const judgments = st.groups.filter(g=>g.role === 'resp').length*2;
   Object.assign(Play, {on:true, bird, st, voice:cloneVoice(myVoice(bird)), cur:null, pops:[], sparks:[], done:false,
