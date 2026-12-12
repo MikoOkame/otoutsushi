@@ -455,18 +455,21 @@ function updateKeys(th){
   g.fillStyle = '#6f6650'; g.fillRect(8, y - 1, PW - 16, 2);
   g.font = '600 10px ' + FONT; g.textAlign = 'center';
   for (let i = 0; i < n; i++){ const x = keyX(i); g.fillStyle = '#5a5548'; g.fillRect(Math.round(x), y - 4, 1, 8); g.fillStyle = '#7d776a'; g.fillText(KEY_NAME[Play.keys[i]%12], x, PH - 8); }
-  const glow = (i, col, rad)=>{ if (i < 0) return; const x = keyX(i); for (let k = 4; k >= 1; k--){ g.fillStyle = mix(col, 0.16*(5 - k)); g.beginPath(); g.arc(x, y, rad*k/4 + 2, 0, Math.PI*2); g.fill(); } };
+  // やわらかい光：外から内へ細かく重ね、明るさはなだらかに（ガウスの形）。縁が立たないので丸いボタンに見えない
+  const glow = (i, col, rad, peak)=>{ if (i < 0) return; const x = keyX(i), R = rad*2.2, P = peak == null ? 0.55 : peak;
+    for (let k = 24; k >= 1; k--){ const r = R*k/24, e = P*Math.exp(-3.2*(r/R)*(r/R)); g.fillStyle = mix(col, e); g.beginPath(); g.ellipse(x, y, r*1.35, r, 0, 0, Math.PI*2); g.fill(); } };
   // 次に押す高さ（金）。そらでの節は出さない
   const c = Play.cur;
   if (!(c && c.g && c.g.held)){
     const ng = st.groups.find(q=>q.role === 'resp' && !q.press && tOf(q.b0) > th - PRESS_WIN.catch);
-    if (ng && tOf(ng.b0) - th < 1.4 && !ng.sec.memory){ const u = 1 - clamp((tOf(ng.b0) - th)/1.4, 0, 1); glow(idx(ng.notes[0].midi), [236, 201, 122], 6 + 8*u); }
+    if (ng && tOf(ng.b0) - th < 1.4 && !ng.sec.memory){ const u = 1 - clamp((tOf(ng.b0) - th)/1.4, 0, 1); glow(idx(ng.notes[0].midi), [236, 201, 122], 10 + 10*u, 0.25 + 0.35*u); }
   }
   // お手本の番：鳥がいま鳴らしている高さを、鳥の色で
   const cg = st.groups.find(q=>q.role === 'call' && th >= tOf(q.b0) && th < tOf(q.bEnd));
-  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; glow(idx(cg.notes[i].midi), rgbOf(Play.bird.color), 16); }
+  if (cg){ let i = 0; while (i < cg.notes.length - 1 && th >= tOf(cg.notes[i + 1].b)) i++; glow(idx(cg.notes[i].midi), rgbOf(Play.bird.color), 18, 0.6); }
   // 押している指
-  for (const i of Play.fing.values()) glow(i, [255, 243, 207], 14);
+  for (const i of Play.fing.values()) glow(i, [255, 243, 207], 16, 0.5);
+  g.fillStyle = '#6f6650'; g.fillRect(8, y - 1, PW - 16, 2);
   // 光の粒
   Play.padFx = Play.padFx.filter(p=>nowP - p.t < 560);
   for (const p of Play.padFx){
