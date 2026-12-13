@@ -345,7 +345,8 @@ function refreshSim(){
   const s = similarity(Shop.bird, Shop.voice); Shop.sim = s;
   if (Shop.bird.free){ $('btnToPlay').disabled = false; return; }
   const show = guideOn(), ok = s.total >= 0.8 - 1e-9;
-  $('simPct').textContent = show ? pct(s.total) + '%' : '？'; $('simPct').classList.toggle('ok', show && ok);
+  const num = show || (Shop.bird.blind && Shop.heard);   // ボス：数字（%）だけ出す。帯・部品の点・合格の色は出さない（2026-12-13、N の注文）
+  $('simPct').textContent = num ? pct(s.total) + '%' : '？'; $('simPct').classList.toggle('ok', show && ok);
   $('simFill').style.width = show ? pct(s.total) + '%' : '0%';
   for (const x of s.parts){
     const col = !show ? '#3a443f' : x.v >= 0.95 ? '#9fd98a' : x.v >= 0.7 ? '#f0c062' : '#e58a74';
