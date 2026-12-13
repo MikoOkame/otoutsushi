@@ -97,7 +97,7 @@ function renderCast(){
   const b = castOf(Free.sel), tr = freeTrack(b.id), acts = $('freeActs'); acts.innerHTML = '';
   const act = (label, fn, cls)=>{ const x = el('button', 'pill sm' + (cls ? ' ' + cls : ''), label); x.addEventListener('click', ()=>{ Sound.sfx.tap(); fn(); }); acts.appendChild(x); return x; };
   act(Free.arm ? 'やめる' : '● 覚えさせる', ()=>Free.arm ? freeDisarm() : freeArm(b.id), 'rec');
-  act(tr.mute ? '鳴かせる' : '黙らせる', ()=>{ tr.mute = !tr.mute; persist(); renderCast(); });
+  act(tr.mute ? '鳴かせる' : '休ませる', ()=>{ tr.mute = !tr.mute; persist(); renderCast(); });
   const fg = act(Free.forget ? 'もう一度で忘れる' : '忘れさせる', ()=>{
     if (!Free.forget){ Free.forget = setTimeout(()=>{ Free.forget = 0; renderCast(); }, 2500); renderCast(); return; }
     clearTimeout(Free.forget); Free.forget = 0; tr.notes = []; persist(); renderCast();
