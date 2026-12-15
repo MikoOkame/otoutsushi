@@ -22,12 +22,26 @@ function measureBird(){
   BIRD_K = 0.36/h; BIRD_FOOT = -box.min.y*BIRD_K; BIRD_H = 0.36;
 }
 let mechaMat = null, birdSeed = 11;
+/* 継ぎ目（テクスチャの暗い線）は金属にしない：テクスチャの明るさから metalnessMap と aoMap を作り、粗さも 1 にする（音綴りの穴と同じ作り、2026-12-15） */
+function seamMask(mat){
+  try{
+    const im = mat.map.image, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); const src = cx.getImageData(0, 0, w, h).data, md = new ImageData(w, h);
+    for (let i = 0; i < src.length; i += 4){
+      const L = .3*src[i] + .59*src[i+1] + .11*src[i+2], k = Math.max(0, Math.min(1, (L - 110)/50));   // 110 以下は継ぎ目、160 以上は金属
+      md.data[i] = md.data[i+1] = md.data[i+2] = Math.round(k*255); md.data[i+3] = 255;
+    }
+    const mm = new THREE.Texture(md); mm.flipY = false; mm.needsUpdate = true; mat.metalnessMap = mm; mat.aoMap = mm;
+    mat.onBeforeCompile = sh=>{ sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\n  roughnessFactor = mix(1.0, roughnessFactor, texture2D(metalnessMap, vMetalnessMapUv).b);'); };
+  }catch(e){ console.warn('seam mask', e); }
+}
 function makeBird(texKey, mecha){
   const root = cloneSkinned(GLTF.scene);
   const mat = mecha
     ? new THREE.MeshStandardMaterial({map:TEX[texKey], metalness:0.75, roughness:1, roughnessMap:roughTex, envMap, envMapIntensity:1.2})
     : new THREE.MeshLambertMaterial({map:TEX[texKey], emissive:0x221c14});
-  if (mecha) mechaMat = mat;
+  if (mecha) { mechaMat = mat; seamMask(mat); }
   root.traverse(o=>{ if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
   const obj = new THREE.Group(), inner = new THREE.Group(); inner.add(root); obj.add(inner);
   inner.scale.setScalar(BIRD_K); inner.position.y = BIRD_FOOT;
