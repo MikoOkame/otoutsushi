@@ -5,6 +5,7 @@ MIDI検定の知識（シンセの部品と、Gate Time の決まり）を隠し
 
 - 遊ぶもの：`dist/otoutsushi.html`（単体 HTML。約 2.5MB。three.js と鳥の素材と BGM と明朝体を埋め込んでいるので、通信なしで動く）。
 - アーティファクト（非公開）：https://claude.ai/artifact/J5sHkuJT6bujJMYhgBNjtH 。`dist/otoutsushi.html` から公開している。直すときは `src/` を直してビルドし、同じ URL に公開し直す。
+- GitHub Pages：入口の `index.html` は `dist/otoutsushi.html` へすぐ移るだけのページ（2026-12-17、N の指示。README ではなくゲームを出すため）。`.nojekyll` で README の変換を止めている。Pages の公開元は main の / （ルート）にする。
 - 作り方：`src/` を直して `node tools/build.mjs`。`dist/otoutsushi.html` は手で直さない。
   - 要るものは全部このリポジトリにある。three.js の束は `vendor/`、鳥のモデルとテクスチャは `assets/bird/`、BGM の MIDI は `midi/01_kenshu.mid`、明朝体は `assets/fonts/`。
   - 明朝体（しっぽり明朝 B1、SIL OFL 1.1）は画面で使う字だけに絞ってある。画面の文に新しい字を足すとビルドが止まるので、`python3 tools/font.py` を走らせてからビルドし直す（要るもの：`pip install fonttools brotli`）。
