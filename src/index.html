@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2c2124">
+<title>音写し — OtoUtsushi</title>
+<!--
+  音写し -OtoUtsushi-　試作（2026-12-07）
+  ブリキのメカバードが、森の鳥の声を写し取り（音作り）、同じ節を返して（鳴き交わし）、群れに入れてもらう。
+
+  ・単体 HTML。three.js 0.160 と鳥のモデル・テクスチャは、このファイルの末尾に埋め込んである（通信なしで動く）。
+    three の部分は羽休めと同じ束（three@0.160.0 の本体・GLTFLoader・SkeletonUtils.clone を esbuild で一つにしたもの。window.THREE / GLTFLoader / cloneSkinned）。
+  ・鳥のモデル（MyBird_v1.1_notex.glb）と森の鳥のテクスチャは 羽結び の素材。メカバードのテクスチャは N が描いたもの。どれも 512px に縮めた写し。
+  ・コードは最初の <script>（関数 OtoUtsushi）。その下の <script> 二つは three.js と素材（長い一行）なので読まなくていい。
+  ・元は otoutsushi/src/。このファイルは node otoutsushi/tools/build.mjs で作る。手で直さない。
+  ・音は Web Audio でその場で合成する（ボタンで起動、先読み予約、世代番号、発音ごとに切断）。
+  ・曲のデータは手書き（音名・長さ・印・強さ）。乱数でずらすことはしていない。
+  ・BGM は「ぜんまいじかけの鳥 〜自分だけの声を探して〜」（元は返信不要の曲「検収」。henshin-fuyou/midi/01_kenshu.mid をビルドのときに読み込んだもの）。楽器の合成は返信不要の音源を写した。
+-->
+<style>
+/* 明朝体：しっぽり明朝 B1（Copyright 2021 The Shippori Mincho Project Authors, https://github.com/fontdasu/ShipporiMincho）。
+   SIL Open Font License 1.1（otoutsushi/assets/fonts/OFL.txt）。画面で使う字だけに絞ったもの（tools/font.py）。 */
+@font-face{font-family:"OU Shippori";font-weight:300 500;font-display:block;src:url(data:font/woff2;base64,{{embed:fonts/shippori-b1-400.woff2}}) format("woff2")}
+@font-face{font-family:"OU Shippori";font-weight:600 900;font-display:block;src:url(data:font/woff2;base64,{{embed:fonts/shippori-b1-700.woff2}}) format("woff2")}
+/* 見た目（2026-12-17、N の指示）：深い紫茶の地に、金の細い線。角は丸めない（丸いのは本物の円だけ）。字は全部明朝。
+   参考は ref/ui_reference_musicbox.jpg（オルゴールの再生画面）。光るボタン・半透明のぼかしの板は使わない。 */
+:root{
+  --ink:#f4e8d4; --dim:rgba(244,232,212,.66); --faint:rgba(244,232,212,.38); --gold:#e8c57e; --brass:#c09a5c; --line:rgba(192,154,92,.55); --rule:rgba(192,154,92,.24);
+  --plum:#4b393c; --plum2:#5e4648; --panel2:#3b2d30; --screen:#22191c; --deep:#2c2124; --ok:#a9d68f; --warn:#f0c062; --bad:#e58a74;
+  --mincho:"OU Shippori","Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+  --band:100%;
+  /* 台の上の角の飾り（唐草の巻き。金の線だけ、不透明） */
+  --curlL:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 18'%3E%3Cg fill='none' stroke='%23c09a5c' stroke-width='1' stroke-linecap='square'%3E%3Cpath d='M44 5.5H17C10 5.5 5.5 8.6 5.5 12.4c0 2.8 2 4.6 4.6 4.6 2.4 0 3.9-1.5 3.9-3.4 0-1.6-1.1-2.7-2.5-2.7-1.2 0-2 .8-1.9 1.9'/%3E%3C/g%3E%3Cpath d='M21 5.5c2.2 3.2 6 4.6 10 3.9-2.6-2.4-6.2-3.7-10-3.9z' fill='%23c09a5c'/%3E%3Cpath d='M36 3.4l2.1 2.1L36 7.6l-2.1-2.1z' fill='%23c09a5c'/%3E%3C/svg%3E");
+  --curlR:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 18'%3E%3Cg transform='translate(44 0) scale(-1 1)'%3E%3Cg fill='none' stroke='%23c09a5c' stroke-width='1' stroke-linecap='square'%3E%3Cpath d='M44 5.5H17C10 5.5 5.5 8.6 5.5 12.4c0 2.8 2 4.6 4.6 4.6 2.4 0 3.9-1.5 3.9-3.4 0-1.6-1.1-2.7-2.5-2.7-1.2 0-2 .8-1.9 1.9'/%3E%3C/g%3E%3Cpath d='M21 5.5c2.2 3.2 6 4.6 10 3.9-2.6-2.4-6.2-3.7-10-3.9z' fill='%23c09a5c'/%3E%3Cpath d='M36 3.4l2.1 2.1L36 7.6l-2.1-2.1z' fill='%23c09a5c'/%3E%3C/g%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:var(--mincho)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+button:disabled{cursor:default}
+#app{position:fixed;inset:0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+.screen{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .45s}
+.screen.on{opacity:1}
+.screen.on > *{pointer-events:auto}
+.screen.on > .passive{pointer-events:none}
+
+/* 上の帯の見出し */
+.topbar{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--st)) calc(12px + var(--sr)) 0 calc(12px + var(--sl));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+.screen.on .topbar > *{pointer-events:auto}   /* 隠れている画面の左上のボタンが、上に重なってタップを取らないように */
+.who{flex:1;padding-top:3px;text-shadow:0 1px 8px rgba(30,18,22,.8);pointer-events:none}
+.who b{display:block;font:700 18px/1.3 var(--mincho);letter-spacing:.16em}
+.who span{display:block;font:500 11px/1.5 var(--mincho);color:var(--dim);letter-spacing:.06em}
+/* 丸いボタン：金の二重の輪 */
+.ib{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--brass);background:var(--plum);color:var(--gold);display:grid;place-items:center;padding:0;
+  box-shadow:inset 0 0 0 3px var(--plum),inset 0 0 0 4px var(--line);transition:transform .12s,background .2s}
+.ib:active{transform:scale(.92);background:var(--plum2)}
+.ib svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+
+/* 下の台：上の縁に金の二本線と、角に唐草の巻き */
+.dock{position:absolute;left:0;right:0;bottom:0;top:var(--band);border-top:1px solid var(--brass);
+  background:var(--curlL) left 2px top 0/44px 18px no-repeat,var(--curlR) right 2px top 0/44px 18px no-repeat,linear-gradient(180deg,#574347 0,#463639 160px,#3f3134);
+  padding:18px calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl));overflow:auto;-webkit-overflow-scrolling:touch}
+.dock::before{content:"";position:absolute;left:46px;right:46px;top:5px;height:1px;background:var(--brass);pointer-events:none}
+.dock > .inner{max-width:520px;margin:0 auto}
+.row{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+/* ボタン：角のある板に、金の細い二重線 */
+.pill{display:inline-block;min-width:150px;padding:12px 24px;border-radius:0;border:1px solid var(--brass);background:var(--plum);
+  box-shadow:inset 0 0 0 3px var(--plum),inset 0 0 0 4px var(--rule);
+  font:600 15px/1.2 var(--mincho);letter-spacing:.18em;text-indent:.18em;transition:transform .12s,background .2s,opacity .2s}
+.pill:active{transform:scale(.97);background:var(--plum2)}
+.pill.main{background:var(--plum2);color:var(--gold);border-color:var(--gold);box-shadow:inset 0 0 0 3px var(--plum2),inset 0 0 0 4px var(--line)}
+.pill.main:active{background:#6c5254}
+.pill.sm{min-width:0;padding:9px 16px;font-size:13px;letter-spacing:.12em;text-indent:.12em}
+.pill:disabled{opacity:.35}
+.chip{padding:7px 13px;border-radius:0;border:1px solid var(--line);background:var(--plum);font:600 12px/1.2 var(--mincho);letter-spacing:.08em;transition:transform .12s,background .2s}
+.chip:active{transform:scale(.96)}
+.chip.on{border-color:var(--gold);color:var(--gold);background:var(--plum2);box-shadow:inset 0 0 0 2px var(--plum2),inset 0 0 0 3px var(--line)}
+.chip.t{color:var(--gold)}
+.chip:disabled{opacity:.4}
+
+/* タイトル */
+#title .logo{position:absolute;right:calc(24px + var(--sr));top:calc(30px + var(--st));display:flex;flex-direction:row-reverse;align-items:flex-start;gap:12px;
+  text-shadow:0 2px 18px rgba(40,24,30,.5);pointer-events:none}
+#logoMain{display:flex;flex-direction:column;align-items:center;font:800 clamp(50px,14vw,78px)/1.1 var(--mincho);color:#fffaf0}
+#logoMain span{display:block}
+#logoSub{display:flex;flex-direction:column;align-items:center;gap:.42em;font:600 11px/1 var(--mincho);color:#fff3cf;padding-top:10px;letter-spacing:.05em}
+#lead{position:absolute;left:calc(24px + var(--sl));top:calc(40px + var(--st));display:flex;flex-direction:row-reverse;gap:14px;font:500 14px/1.38 var(--mincho);
+  color:#fdf8ea;text-shadow:0 1px 10px rgba(40,24,30,.75);margin:0;pointer-events:none}
+#lead div{display:flex;flex-direction:column;align-items:center}
+#lead span{display:block}
+#tbtns{position:absolute;left:0;right:0;bottom:calc(56px + var(--sb));display:flex;flex-direction:column;align-items:center;gap:10px}
+#credit{position:absolute;left:0;right:0;bottom:calc(12px + var(--sb));text-align:center;font:500 10px/1.5 var(--mincho);color:rgba(40,28,32,.78);letter-spacing:.04em;padding:0 12px;pointer-events:none}
+
+/* 森（鳥をえらぶ） */
+#forest .dock{top:auto;max-height:72%}
+#shop.free .simrow,#shop.free #btnHearT,#shop.blind .simbar{display:none}
+#shop.blind .simrow{justify-content:center}
+#shelf:empty{display:none} #shelf{margin-top:8px} .shelfv{border-color:var(--brass)}
+#shelf .del{color:var(--bad);border-color:rgba(229,138,116,.55)} #shelf .del.armed{background:#5a3a36;border-color:var(--bad)}
+#freeSongs{margin:2px 0 10px} #freeSongs .chip.on{background:var(--c);color:#2a1d16;border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c),inset 0 0 0 3px rgba(42,29,22,.45)}
+#free .dock{top:auto;max-height:80%;overflow-y:auto}
+#free .row{margin-bottom:8px}
+#freeCast{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.fcard{flex:none;min-width:64px;padding:7px 10px;border-radius:0;border:1px solid var(--line);background:var(--plum);display:flex;flex-direction:column;align-items:center;gap:3px;border-top:3px solid var(--c)}
+.fcard b{font:700 12px/1 var(--mincho);letter-spacing:.08em} .fcard span{font:600 10px/1 var(--mincho);color:var(--dim)}
+.fcard.on{background:var(--plum2);border-color:var(--gold);border-top-color:var(--c)}
+.fcard.mute{opacity:.5} .fcard.arm span{color:#e07a6a}
+#freeLoop{position:relative;height:44px;border-radius:0;border:1px solid var(--line);background:var(--screen);margin-bottom:10px;overflow:hidden}
+#freeLoop.wait{border-color:#e07a6a} #freeLoop.rec{border-color:#e07a6a;background:#3a2222}
+#freeBeats{position:absolute;inset:0;display:flex} #freeBeats i{flex:1;border-left:1px solid rgba(244,232,212,.07)} #freeBeats i.bar{border-left-color:rgba(192,154,92,.4)} #freeBeats i:first-child{border-left:0}
+#freeRoll{position:absolute;inset:4px 0} #freeRoll i{position:absolute;height:5px;border-radius:0;background:var(--c)}
+#freeHead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--gold);opacity:0}
+#freeActs .pill{min-width:0}
+#freeActs .rec{color:#f0a090}
+#freeKeys{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;gap:4px;height:min(30vh,200px);touch-action:none;user-select:none;-webkit-user-select:none}
+.fkey{min-width:0;border-radius:0;border:1px solid var(--line);background:#3a2c2f;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font:600 11px/1 var(--mincho);color:#c4b098}
+.fkey.hi{background:#47363a}
+.fkey.down{background:var(--gold);color:#2a1d16}
+#birdList{max-height:min(300px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px 4px;padding:0 4px;overscroll-behavior:contain}
+#forest h2,.panelT{margin:2px 0 12px;font:700 16px/1.4 var(--mincho);letter-spacing:.3em;text-indent:.3em;text-align:center;color:var(--gold)}
+/* 鳥の一覧：箱に入れず、金の細い罫で区切った行 */
+.bird{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 6px;margin:0;border-radius:0;border:0;border-bottom:1px solid var(--rule);background:none}
+.bird:first-child{border-top:1px solid var(--rule)}
+.bird:active{transform:none;background:var(--plum2)}
+.bird[disabled]{opacity:.42}
+.bird .ico{width:40px;height:30px;flex:none;display:block}
+.bird .ico svg{width:100%;height:100%;display:block}
+.bird .txt{flex:1;min-width:0}
+.bird .nm{font:700 15px/1.4 var(--mincho);letter-spacing:.16em}
+.bird .sg{font:500 11px/1.45 var(--mincho);color:var(--dim)}
+.bird .st{font:600 11px/1.4 var(--mincho);color:var(--gold);text-align:right;white-space:nowrap}
+.tiny{font:500 10px/1.6 var(--mincho);color:var(--dim);text-align:center;margin-top:8px}
+.linkb{background:none;border:0;padding:6px 8px;font:500 11px/1.4 var(--mincho);color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+
+/* 出会い */
+#meetText,#shopHint,#resText{font:500 14px/1.85 var(--mincho);letter-spacing:.06em;text-align:center;white-space:pre-line;margin:2px 0 14px}
+#shopHint{font-size:12px;line-height:1.7;color:var(--dim);margin:10px 0 12px}
+
+/* 声の工房 */
+.simrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.simlabel{font:700 11px/1 var(--mincho);color:var(--dim);letter-spacing:.14em;white-space:nowrap}
+.simbar{flex:1;height:5px;border-radius:0;background:var(--screen);border:0;border-bottom:1px solid var(--line);overflow:hidden;position:relative}
+.simbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#a8783f,var(--gold));transition:width .25s}
+.simbar u{position:absolute;top:0;bottom:0;left:80%;width:1px;background:var(--ink);opacity:.6}
+#simPct{font:700 20px/1 var(--mincho);min-width:3.2em;text-align:right;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#simPct.ok{color:var(--ok)}
+#cut{display:block;width:100%;height:auto;max-height:170px;margin:4px 0 4px}
+#cut .part{cursor:pointer}
+#cut .lbl{font:700 9.5px var(--mincho);fill:var(--dim);letter-spacing:.06em}
+#cut .sel .lbl{fill:var(--gold)}
+#cut .lock .lbl{fill:var(--faint)}
+.pane{background:var(--panel2);border:1px solid var(--line);border-radius:0;padding:10px 10px 12px;box-shadow:inset 0 0 0 3px var(--panel2),inset 0 0 0 4px var(--rule)}
+.paneT{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px;font:700 13px/1.3 var(--mincho);letter-spacing:.16em;color:var(--gold)}
+.paneT small{font:600 10.5px/1.3 var(--mincho);color:var(--dim);letter-spacing:.1em}
+canvas.scope{display:block;width:100%;border-radius:0;background:var(--screen)}
+.shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}
+.shape{padding:7px 0 6px;border-radius:0;border:1px solid var(--line);background:var(--plum);display:flex;flex-direction:column;align-items:center;gap:3px;font:600 10.5px/1.2 var(--mincho);letter-spacing:.06em}
+.shape svg{width:34px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:miter;stroke-linecap:square}
+.shape.on{border-color:var(--gold);color:var(--gold);background:var(--plum2);box-shadow:inset 0 0 0 2px var(--plum2),inset 0 0 0 3px var(--line)}
+.reads{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px;text-align:center}
+.reads div{font:600 10px/1.35 var(--mincho);color:var(--dim);letter-spacing:.06em}
+.reads b{display:block;font:700 13px/1.3 var(--mincho);color:var(--ink);font-variant-numeric:tabular-nums}
+.jacks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:9px}
+.jack{padding:8px 0;border-radius:0;border:1px solid var(--line);background:var(--plum);font:600 11.5px/1.2 var(--mincho);letter-spacing:.06em}
+.jack.on{border-color:var(--gold);color:var(--gold);background:var(--plum2);box-shadow:inset 0 0 0 2px var(--plum2),inset 0 0 0 3px var(--line)}
+.jack:disabled{opacity:.32}
+.slider{display:flex;align-items:center;gap:10px;margin:6px 2px}
+.slider label{font:700 11px/1 var(--mincho);color:var(--dim);width:3.8em;flex:none;letter-spacing:.08em}
+.slider output{font:700 12px/1 var(--mincho);width:5.4em;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+/* つまみ：金の細い線の上の、金の玉 */
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:28px;background:none;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:1px;border-radius:0;background:var(--brass);border:0}
+input[type=range]::-moz-range-track{height:1px;border-radius:0;background:var(--brass);border:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8.5px;border-radius:50%;border:1px solid #8a6a3a;
+  background:radial-gradient(circle at 36% 32%,#fff6dc 0,#e8c57e 45%,#a7803f 100%)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:1px solid #8a6a3a;background:radial-gradient(circle at 36% 32%,#fff6dc 0,#e8c57e 45%,#a7803f 100%)}
+input[type=range]:disabled{opacity:.35}
+.locked{padding:22px 8px;text-align:center;font:500 12px/1.8 var(--mincho);color:var(--dim)}
+
+/* 鳴き交わし */
+#play .dock{padding:12px 0 0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#574347 0,#463639 160px,#3f3134)}
+#lane{display:block;width:100%;flex:none;touch-action:none}
+#pad{flex:1;min-height:96px;margin:10px 14px calc(12px + var(--sb));border-radius:0;border:1px solid var(--brass);background:var(--panel2);
+  box-shadow:inset 0 0 0 4px var(--panel2),inset 0 0 0 5px var(--rule);display:grid;place-items:center;text-align:center;
+  font:600 13px/1.7 var(--mincho);letter-spacing:.16em;color:var(--dim);touch-action:none;transition:background .08s,border-color .08s}
+#pad.down{border-color:var(--gold);color:#fffaf0}
+#pad small{display:block;font:500 10.5px/1.6 var(--mincho);letter-spacing:.06em;color:var(--faint)}
+#playScore{font:700 15px/1.2 var(--mincho);text-align:right;padding-top:5px;text-shadow:0 1px 8px rgba(30,18,22,.8);min-width:4em}
+#playScore small{display:block;font:600 10.5px/1.4 var(--mincho);color:var(--dim)}
+
+/* 結果 */
+#result .dock{top:auto;max-height:86%}
+.big{font:800 44px/1 var(--mincho);text-align:center;letter-spacing:.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.stars{font:400 22px/1.2 var(--mincho);text-align:center;color:var(--gold);letter-spacing:.2em;margin-bottom:6px}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 12px;text-align:center;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:7px 0}
+.counts div{font:600 10.5px/1.4 var(--mincho);color:var(--dim);letter-spacing:.06em}
+.counts b{display:block;font:700 16px/1.3 var(--mincho);color:var(--ink);font-variant-numeric:tabular-nums}
+details.log{margin:6px 0 12px;border:1px solid var(--line);border-radius:0;background:var(--panel2)}
+details.log summary{padding:9px 12px;font:600 12px/1.4 var(--mincho);color:var(--dim);cursor:pointer;list-style:none;letter-spacing:.06em}
+details.log summary::-webkit-details-marker{display:none}
+.evl{width:100%;border-collapse:collapse;font:500 11px/1.5 var(--mincho);font-variant-numeric:tabular-nums;color:var(--ink)}
+.evl th{font:700 10px/1.5 var(--mincho);color:var(--dim);text-align:left;padding:3px 6px;border-bottom:1px solid var(--line)}
+.evl td{padding:2px 6px;white-space:nowrap}
+.evl tr.call td{color:var(--faint)}
+.evl td.g{color:var(--ok)} .evl td.w{color:var(--warn)} .evl td.b{color:var(--bad)}
+.evlwrap{max-height:220px;overflow:auto;padding:0 4px 8px}
+
+/* あそびかた */
+.sheet{position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,20,24,.6);opacity:0;pointer-events:none;transition:opacity .3s;padding:18px}
+.sheet.on{opacity:1;pointer-events:auto}
+.sheet .box{position:relative;width:min(92vw,420px);max-height:86vh;overflow:auto;border:1px solid var(--brass);border-radius:0;padding:24px 18px 16px;
+  background:var(--curlL) left 2px top 2px/44px 18px no-repeat,var(--curlR) right 2px top 2px/44px 18px no-repeat,linear-gradient(180deg,#574347,#433437);
+  box-shadow:inset 0 0 0 4px #4f3d40,inset 0 0 0 5px var(--rule)}
+#how{list-style:none;margin:0 0 14px;padding:0;font:500 13px/1.8 var(--mincho);letter-spacing:.04em}
+#how li{padding:7px 0 7px 1.6em;position:relative;border-top:1px solid var(--rule)}
+#how li:first-child{border-top:0}
+#how li::before{content:"";position:absolute;left:.35em;top:1.15em;width:6px;height:6px;transform:rotate(45deg);background:var(--brass)}
+
+#toast{position:absolute;left:50%;top:calc(var(--band) - 52px);transform:translateX(-50%);padding:8px 18px;border-radius:0;background:var(--plum);
+  border:1px solid var(--brass);box-shadow:inset 0 0 0 3px var(--plum),inset 0 0 0 4px var(--rule);font:600 13px/1.4 var(--mincho);letter-spacing:.12em;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#fade{position:absolute;inset:0;background:var(--deep);opacity:1;pointer-events:none;transition:opacity .6s}
+#fade.clear{opacity:0}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:500 13px/1.8 var(--mincho);letter-spacing:.3em;color:var(--dim);text-align:center;transition:opacity .5s}
+/* ---- 動きと手ざわり ---- */
+.pill,.chip,.bird,.ptab,.shape,.jack{position:relative;overflow:hidden}
+.rip{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,236,190,.28);transform:translate(-50%,-50%) scale(0);animation:rip .55s ease-out forwards}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.screen.on .dock{animation:dockIn .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes dockIn{from{transform:translateY(26px);opacity:0}}
+/* タイトル：字が一つずつ降りてくる。ロゴは BGM の拍で少しふくらむ */
+#logoMain{transform:scale(var(--pulse,1));transform-origin:50% 0}
+#title.on #logoMain span{animation:logoIn 1s cubic-bezier(.2,.7,.2,1) both}
+#title.on #logoMain span:nth-child(2){animation-delay:.14s}
+#title.on #logoMain span:nth-child(3){animation-delay:.28s}
+@keyframes logoIn{from{opacity:0;transform:translateY(-22px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+#title.on #logoSub span{animation:fadeUp .5s ease-out both;animation-delay:calc(.55s + var(--i)*.045s)}
+#title.on #lead > div{animation:fadeUp 1s ease-out both}
+#title.on #lead > div:nth-child(1){animation-delay:.9s}
+#title.on #lead > div:nth-child(2){animation-delay:1.15s}
+#title.on #tbtns > *{animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) both}
+#title.on #tbtns > :nth-child(1){animation-delay:1.1s}
+#title.on #tbtns > :nth-child(2){animation-delay:1.22s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}}
+.row.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.row.opts .pill.sm{padding:8px 6px;font-size:12px;letter-spacing:.08em;text-indent:.08em;white-space:nowrap}
+.pill.off{opacity:.5}
+/* 森の鳥の札 */
+.bird{animation:cardIn .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px)}}
+/* 工房：部品の札 */
+.tabwrap{position:relative;margin:0 0 9px}
+#partTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ptab{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px;border-radius:0;border:1px solid var(--line);background:var(--plum);
+  font:700 11.5px/1.2 var(--mincho);letter-spacing:.08em;color:var(--dim);transition:transform .12s,background .2s,border-color .2s,color .2s}
+.ptab svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.ptab .lamp{width:7px;height:7px;border-radius:50%;background:#4a3a3c;flex:none;box-shadow:0 0 0 1.5px rgba(30,20,24,.6)}
+.ptab:active{transform:scale(.96)}
+.ptab.on{color:var(--gold);background:var(--plum2);border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--plum2),inset 0 0 0 3px var(--line)}
+.ptab.lock{opacity:.42}
+#coach{position:absolute;left:50%;bottom:calc(100% + 11px);transform:translateX(-50%);width:max-content;max-width:94%;padding:9px 14px;border-radius:0;background:#f1dcab;color:#2a1d16;
+  border:1px solid #a7803f;font:700 12px/1.5 var(--mincho);text-align:center;box-shadow:0 6px 22px rgba(20,10,14,.38);opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
+#coach::after{content:"";position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-top-color:#f1dcab;border-bottom:0}
+#coach small{display:block;font-weight:500;font-size:10.5px;opacity:.78}
+#coach.on{opacity:1;animation:coachBob 1.3s ease-in-out infinite}
+@keyframes coachBob{50%{transform:translate(-50%,-4px)}}
+#cut .hot{fill:none;stroke:#e8c57e;stroke-width:1.4;transform-box:fill-box;transform-origin:center;animation:hot 1.9s ease-out infinite;pointer-events:none}
+#cut .sel .hot{display:none}
+@keyframes hot{0%{transform:scale(.72);opacity:.9}70%{opacity:0}100%{transform:scale(1.5);opacity:0}}
+#cut .part:not(.lock):not(.sel) .lbl{text-decoration:underline;text-underline-offset:2px}
+#cutSel{animation:march 1s linear infinite}
+@keyframes march{to{stroke-dashoffset:-14}}
+#partPane .pane{animation:paneIn .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes paneIn{from{opacity:0;transform:translateY(8px)}}
+/* 鳴き交わし */
+#playHit{position:absolute;inset:0;touch-action:none}
+#play .dock{touch-action:none}
+#hud{display:flex;align-items:center;gap:12px;padding:0 14px 8px;font:600 11.5px/1 var(--mincho);color:var(--dim);white-space:nowrap}
+#hudPhrase b{color:var(--ink);font-size:14px}
+#gauge{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+#gaugeBar{flex:1;height:4px;border-radius:0;background:var(--screen);border:0;border-bottom:1px solid var(--line);overflow:hidden;min-width:40px}
+#gaugeFill{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--g,0));background:linear-gradient(90deg,#8f6c3c,var(--gold));transition:transform .14s}
+#gaugeLabel{font:700 10.5px/1 var(--mincho);color:var(--dim);letter-spacing:.08em}
+#gauge.armed #gaugeFill{background:linear-gradient(90deg,var(--gold),#fff3cf);animation:gaugeGlow .7s ease-in-out infinite alternate}
+#gauge.armed #gaugeLabel,#gauge.harm #gaugeLabel{color:var(--gold)}
+#gauge.harm #gaugeFill{background:linear-gradient(90deg,var(--gold),#fff3cf)}
+@keyframes gaugeGlow{to{filter:brightness(1.35)}}
+#hudComboWrap{min-width:4.6em;text-align:right;opacity:0;transition:opacity .2s}
+#hudComboWrap.on{opacity:1}
+#hudCombo{display:inline-block;font:800 20px/1 var(--mincho);color:var(--gold);margin-right:3px;transform-origin:70% 60%}
+#banner{position:absolute;left:50%;top:48px;transform:translateX(-50%);padding:8px 18px;border-radius:0;background:var(--panel2);border:1px solid var(--brass);
+  box-shadow:inset 0 0 0 3px var(--panel2),inset 0 0 0 4px var(--rule),0 6px 24px rgba(20,10,14,.35);text-align:center;opacity:0;pointer-events:none;white-space:nowrap;z-index:2}
+#banner b{display:block;font:800 15px/1.35 var(--mincho);letter-spacing:.12em;color:var(--gold)}
+#banner span{display:block;font:500 10.5px/1.5 var(--mincho);color:var(--dim)}
+#banner.k-memory{border-color:#a9c4ee} #banner.k-memory b{color:#a9c4ee}
+#banner.k-cut{border-color:rgba(229,138,116,.6)} #banner.k-cut b{color:var(--bad)}
+#stamp{position:absolute;left:50%;top:calc(var(--band)*.5);transform:translate(-50%,-50%);font:800 30px/1 var(--mincho);letter-spacing:.14em;text-indent:.14em;padding:9px 16px;
+  border:3px double currentColor;border-radius:0;color:var(--gold);opacity:0;pointer-events:none;text-shadow:0 2px 12px rgba(30,18,22,.55);background:rgba(44,33,36,.5);white-space:nowrap}
+#stamp.k-joy{color:#ffd76a} #stamp.k-nod{color:var(--ok)} #stamp.k-tilt{color:var(--warn)} #stamp.k-startle{color:var(--bad)}
+#ripples{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#ripples i{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(232,197,126,.85);animation:tapRing .6s ease-out forwards}
+@keyframes tapRing{from{transform:scale(.18);opacity:1}to{transform:scale(1);opacity:0}}
+#pad b{display:block;font:700 15px/1.6 var(--mincho);letter-spacing:.3em;text-indent:.3em;color:var(--ink)}
+#pad{display:flex;flex-direction:column;align-items:stretch;padding:8px;gap:6px;place-items:initial}
+#pad.down{transform:none}
+#keys{flex:1;position:relative;min-height:70px;border-radius:0;overflow:hidden}
+#padCv{display:block;width:100%;height:100%}
+@keyframes slideNudge{to{transform:translateY(5px)}}
+#padHint{text-align:center}
+.reads>div{transition:background .08s,color .08s;border-radius:0}
+.reads>div.on{background:#5e4a36;color:#fffaf0}
+.camBtns{display:flex;gap:8px;margin-top:8px}
+.cbtn{flex:1;padding:9px 6px;border-radius:0;border:1px solid var(--line);background:var(--plum);color:var(--ink);font:700 12px/1 var(--mincho);letter-spacing:.06em}
+.cbtn:disabled{opacity:.35}
+.cbtn:active{transform:scale(.97);background:var(--plum2)}
+#playScore b{display:block;font:800 19px/1.1 var(--mincho);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+/* 結果 */
+.stars i{display:inline-block;font-style:normal;color:var(--faint);animation:starPop .55s cubic-bezier(.2,1.6,.4,1) both}
+.stars i.on{color:var(--gold);text-shadow:0 0 14px rgba(232,197,126,.55)}
+@keyframes starPop{from{opacity:0;transform:scale(0) rotate(-50deg)}}
+.scoreline{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:2px 0 6px}
+.scoreline span{font:600 11px/1 var(--mincho);color:var(--dim);letter-spacing:.1em}
+#resScore{font:800 26px/1 var(--mincho);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.badges{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+.badge{display:inline-block;padding:4px 10px;border-radius:0;border:1px solid var(--line);font:700 10.5px/1.3 var(--mincho);color:var(--dim);letter-spacing:.08em}
+.badge b{color:var(--ink)}
+.badge.fc{background:var(--plum2);color:var(--gold);border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--plum2),inset 0 0 0 3px var(--line);font-weight:800;letter-spacing:.1em;animation:fcIn .7s 1.3s cubic-bezier(.2,1.5,.4,1) both}
+.badge.nb{border-color:var(--ok);color:var(--ok);animation:fcIn .6s 1.5s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes fcIn{from{opacity:0;transform:scale(.4)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+@media (max-height:760px){
+  #cut{max-height:128px} .pane{padding:8px 8px 10px} #shopHint{margin:6px 0 8px} .shapes{margin-top:7px} .simrow{margin-bottom:5px}
+}
+@media (orientation:landscape) and (max-height:560px){
+  #title .logo{top:calc(12px + var(--st))} #logoMain{font-size:42px} #tbtns{bottom:calc(30px + var(--sb));flex-direction:row;justify-content:center} #lead{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <div id="title" class="screen">
+    <div id="lead" class="passive"></div>
+    <div class="logo passive"><div id="logoMain"><span>音</span><span>写</span><span>し</span></div><div id="logoSub"></div></div>
+    <div id="tbtns">
+      <button class="pill main" id="btnStart">はじめる</button>
+      <button class="pill sm" id="btnHow">あそびかた</button>
+    </div>
+    <div id="credit" class="passive">試作 ／ 鳥のモデルとテクスチャ：丘芽美湖（羽結び）　実装：Claude</div>
+  </div>
+
+  <div id="forest" class="screen">
+    <div class="dock"><div class="inner">
+      <h2>森の鳥</h2>
+      <div id="birdList"></div>
+      <div class="row opts">
+        <button class="pill sm" id="btnForestTitle">タイトルへ</button>
+        <button class="pill sm" id="btnBgm">BGM ON</button>
+        <button class="pill sm" id="btnTick">METRONOME ON</button>
+        <button class="pill sm" id="btnFree">自由に弾く</button>
+      </div>
+      <div style="text-align:center"><button class="linkb" id="btnOpenAll">ぜんぶの鳥に会えるようにする（試作用）</button></div>
+    </div></div>
+  </div>
+
+  <div id="meet" class="screen">
+    <div class="topbar"><button class="ib" id="btnMeetBack" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="who"><b id="meetName"></b><span id="meetSong"></span></div></div>
+    <div class="dock"><div class="inner">
+      <p id="meetText"></p>
+      <div class="row"><button class="pill sm" id="btnMeetListen">もう一度聞く</button><button class="pill main" id="btnMeetGo">声を写す</button></div>
+    </div></div>
+  </div>
+
+  <div id="shop" class="screen">
+    <div class="topbar"><button class="ib" id="btnShopBack" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="who"><b>声の工房</b><span id="shopWho"></span></div></div>
+    <div class="dock"><div class="inner">
+      <div class="simrow"><div class="simlabel">MATCH</div><div class="simbar"><i id="simFill"></i><u></u></div><b id="simPct">？</b></div>
+      <div class="row"><button class="chip t" id="btnHearT">▶ お手本</button><button class="chip" id="btnHearM">▶ 自分の声</button></div>
+      <div class="row" id="shelf"></div>
+      <svg id="cut" viewBox="0 0 360 160" aria-label="メカバードの断面"></svg>
+      <div class="tabwrap"><div id="partTabs"></div><div id="coach">部品をえらんで、声を調整する</div></div>
+      <div id="partPane"></div>
+      <div class="row"><button class="pill main" id="btnToPlay" disabled>鳴き交わしへ</button></div>
+    </div></div>
+  </div>
+
+  <div id="play" class="screen">
+    <div id="playHit"></div>
+    <div class="topbar"><button class="ib" id="btnPlayStop" aria-label="やめる"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg></button>
+      <div class="who"><b id="playName"></b><span id="playSong"></span></div><div id="playScore"></div></div>
+    <div id="stamp" class="passive"></div>
+    <div class="dock">
+      <div id="hud"><div id="hudPhrase"></div><div id="gauge"><div id="gaugeBar"><i id="gaugeFill"></i></div><span id="gaugeLabel">ハモり</span></div><div id="hudComboWrap"><b id="hudCombo"></b>COMBO</div></div>
+      <canvas id="lane"></canvas>
+      <div id="banner"></div>
+      <div id="pad"><div id="keys"></div></div>
+    </div>
+    <div id="ripples" class="passive"></div>
+  </div>
+
+  <div id="free" class="screen">
+    <div class="topbar"><button class="ib" id="btnFreeBack" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="who"><b>自由に弾く</b><span id="freeSub"></span></div></div>
+    <div class="dock"><div class="inner">
+      <div class="row" id="freeSongs"></div>
+      <div class="row"><button class="pill main sm" id="btnFreeGo">▶ 流す</button><button class="pill sm" id="btnFreeTick">METRONOME ON</button></div>
+      <div id="freeCast"></div>
+      <div id="freeLoop"><div id="freeBeats"></div><div id="freeRoll"></div><i id="freeHead"></i></div>
+      <div class="row" id="freeActs"></div>
+      <div id="freeKeys"></div>
+    </div></div>
+  </div>
+
+  <div id="result" class="screen">
+    <div class="dock"><div class="inner">
+      <div class="panelT" id="resTitle"></div>
+      <div class="big" id="resPct"></div>
+      <div class="stars" id="resStars"></div>
+      <div class="scoreline"><span>点</span><b id="resScore"></b></div>
+      <div class="badges" id="resBadges"></div>
+      <div class="counts" id="resCounts"></div>
+      <p id="resText"></p>
+      <details class="log" id="resLog"><summary>メカバードの記録を見る</summary><div class="evlwrap" id="resTable"></div></details>
+      <div class="row" id="resBtns"></div>
+    </div></div>
+  </div>
+
+  <div class="sheet" id="sheetHow">
+    <div class="box">
+      <div class="panelT">あそびかた</div>
+      <ul id="how">
+        <li>部品を動かして、森の鳥の声に近づける。</li>
+        <li>鳥が歌った節を、鍵を押して返す。棒の始まりで押し、終わりで離す。</li>
+        <li>点の音は短く切る。横線の音は、最後まで離さない。</li>
+      </ul>
+      <div class="row"><button class="pill sm" id="btnCloseHow">とじる</button></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="fade"></div>
+  <div id="loading">音写し<br>…</div>
+</div>
+
+<script>
+<!--@js-->
+</script>
+<script>{{vendor:three-bundle.js}}
+</script>
+<script>const KENSHU = {{midi:henshin-fuyou/midi/01_kenshu.mid}};</script>
+<script>const ASSETS = {"glb":"{{embed:bird/MyBird_v1.1_notex.glb}}","tex":{"01_shiro":"{{embed:bird/tex_bird_01_shiro.jpg}}","02_shirube":"{{embed:bird/tex_bird_02_shirube.jpg}}","10_hoshi":"{{embed:bird/tex_bird_10_hoshi.jpg}}","04_sumire":"{{embed:bird/tex_bird_04_sumire.jpg}}","08_kurumi":"{{embed:bird/tex_bird_08_kurumi.jpg}}","05_minato":"{{embed:bird/tex_bird_05_minato.jpg}}","07_kinako":"{{embed:bird/tex_bird_07_kinako.jpg}}","09_ame":"{{embed:bird/tex_bird_09_ame.jpg}}","03_momo":"{{embed:bird/tex_bird_03_momo.jpg}}","11_tsuki":"{{embed:bird/tex_bird_11_tsuki.jpg}}","06_sora":"{{embed:bird/tex_bird_06_sora.jpg}}","mecha":"{{embed:bird/tex_bird_mecha.jpg}}"}};</script>
+<script>OtoUtsushi();</script>
+</body>
+</html>
