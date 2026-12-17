@@ -284,7 +284,8 @@ function banner(title, sub, kind){
 }
 function stamp(text, kind){
   const s = $('stamp'); s.className = 'k-' + kind; s.textContent = text;
-  if (s.animate) s.animate([{opacity:0, transform:'translate(-50%,-50%) scale(1.8) rotate(-8deg)'}, {opacity:1, transform:'translate(-50%,-50%) scale(.95) rotate(-5deg)', offset:0.12}, {opacity:1, transform:'translate(-50%,-50%) scale(1) rotate(-5deg)', offset:0.22}, {opacity:1, transform:'translate(-50%,-50%) scale(1) rotate(-5deg)', offset:0.78}, {opacity:0, transform:'translate(-50%,-60%) scale(1) rotate(-5deg)'}], {duration:1500, easing:'ease-out', fill:'forwards'});
+  // 判子の文字は傾けない（2026-12-17、N の指示）
+  if (s.animate) s.animate([{opacity:0, transform:'translate(-50%,-50%) scale(1.8)'}, {opacity:1, transform:'translate(-50%,-50%) scale(.95)', offset:0.12}, {opacity:1, transform:'translate(-50%,-50%) scale(1)', offset:0.22}, {opacity:1, transform:'translate(-50%,-50%) scale(1)', offset:0.78}, {opacity:0, transform:'translate(-50%,-60%) scale(1)'}], {duration:1500, easing:'ease-out', fill:'forwards'});
 }
 const hudCache = {};
 function setHud(id, v, prop){
