@@ -11,7 +11,7 @@ const LFO_PITCH_CENTS = 100, LFO_AMP = 0.6;
 const LFO_FILTER_HZ = 1600, LFO_FILTER_Q = 6, LFO_FILTER_CENTS = 2400;   // FILTER：真ん中の絞り・山の鋭さ・揺れ幅（深さ 1 で上下 2 オクターブ）
 
 // parts：この鳥のときに開けられる部品（osc 発振器・cam カム・motor 揺らぎモーター）。ふいごは開けずに、カムとモーターで動く。
-// 並びがステージの順（2026-12-12、N が確定）。鳥は shared/bird/ のサンドボックスの鳥。
+// 並びがステージの順（2026-12-12、N が確定）。鳥は assets/bird/ のサンドボックスの鳥（claude-sandbox の shared/bird/ から写したもの）。
 // 部品は、教える鳥（ほし＝発振器、すみれ＝カム、くるみ＝揺らぎモーター）から先で開く。開けない部品は、その鳥の値になる（myVoice）。
 // 新しい5羽の声・語りは Claude の案（2026-12-12）。語りは N が決める。
 // en：札・見出し・一覧に出す名前（ヘボン式の大文字。メカバードが認識している世界の表示、2026-12-17 N の案）。語りの文（meet・joined）は仮名のまま。
@@ -83,7 +83,7 @@ const SONGS = {
     harm:['C5 C5 E5 E5 F5 F5 E5', 'A4 A4 G4 G4 F4 F4 E4', 'E5 E5 D5 D5 C5 C5 B4', 'E5 E5 D5 D5 C5 C5 B4', 'C5 C5 E5 E5 F5 F5 E5', 'A4 A4 G4 G4 F4 F4 E4'],
     acc:{style:'alberti', slots:2, inst:{bass:'bass', chord:'piano', perc:'shaker'}, end:'C',
       chords:['C C | F C', 'F C | G C', 'C G7 | C G', 'C G7 | C G', 'C C | F C', 'F C | G C']}},
-  // かっこう：ドイツ民謡《Kuckuck, Kuckuck, ruft's aus dem Wald》。旋律は otoutsushi/midi/kakkou.mid（Claude が書き、N が手で直したもの）。1オクターブ上げた。
+  // かっこう：ドイツ民謡《Kuckuck, Kuckuck, ruft's aus dem Wald》。旋律は midi/kakkou.mid（Claude が書き、N が手で直したもの）。1オクターブ上げた。
   // ハモり・伴奏は Claude の作。ハモりは3度（第2節は上の3度で、ファ→ミに落ちる。終わりの節は最後の音だけ上の3度）。
   kakkou:{title:'かっこう', by:'ドイツ民謡', bpm:120, beats:3, vel:84,
     phrases:[
@@ -146,7 +146,7 @@ const SONGS = {
         'C . . . | D7 . . . | G D7 G G',
       ],
       fills:[5, 7]}},
-  // かえるの合唱：ドイツ民謡。旋律は otoutsushi/midi/kaeru.mid の1声め（N が手で直したもの）。1オクターブ上げた。
+  // かえるの合唱：ドイツ民謡。旋律は midi/kaeru.mid の1声め（N が手で直したもの）。1オクターブ上げた。
   // ハモりは、輪唱で2声めが重なる音から取った（第1・第4節は3度上、第2節は2声めの「ドレミファミレド」そのもの、第3節は2声めの拍の頭の音）。伴奏は Claude の作。
   kaeru:{title:'かえるの合唱', by:'ドイツ民謡', bpm:100, beats:4, vel:84,
     phrases:[
@@ -163,7 +163,7 @@ const SONGS = {
     ],
     acc:{style:'alberti', slots:4, inst:{bass:'bass', chord:'marimba', perc:'shaker'}, end:'C',
       chords:['C G7 C F | C G7 C .', 'C Dm C F | C G7 C .', 'C . . . | C . . .', 'C G7 C F | C G7 C .']}},
-  // 喜びの歌：ベートーヴェン《交響曲第9番》第4楽章の主題（24小節）。旋律は otoutsushi/midi/yorokobi.mid（92〜115小節の低弦の主題。IMSLP の Dover の写しから読んだもの）。1オクターブ上げた。
+  // 喜びの歌：ベートーヴェン《交響曲第9番》第4楽章の主題（24小節）。旋律は midi/yorokobi.mid（92〜115小節の低弦の主題。IMSLP の Dover の写しから読んだもの）。1オクターブ上げた。
   // ハモりは Claude の作（3度下と6度下を混ぜた）。伴奏も Claude の作で、ベートーヴェンの管弦楽の写しではない。
   yorokobi:{title:'喜びの歌', by:'ベートーヴェン 交響曲第9番 第4楽章（1824年）より', bpm:160, beats:4, vel:84,
     phrases:[
@@ -184,7 +184,7 @@ const SONGS = {
     ],
     acc:{style:'march', slots:2, inst:{bass:'pizz', chord:'horn', perc:'shaker'}, end:'D',
       chords:['D . | A7 D | D . | D A7', 'D . | A7 D | D . | A7 D', 'A D | A7 D | A7 Bm | G A7', 'D . | A7 D | D . | A7 D', 'A D | A7 D | A7 Bm | G A7', 'D . | A7 D | D . | A7 D']}},
-  // 運命：ベートーヴェン《交響曲第5番》第1楽章の冒頭（25小節）。旋律は otoutsushi/midi/unmei.mid（ブライトコップフ旧全集の総譜から読み、楽器が受け渡す動機を一本にしたもの）。書いてある高さのまま。
+  // 運命：ベートーヴェン《交響曲第5番》第1楽章の冒頭（25小節）。旋律は midi/unmei.mid（ブライトコップフ旧全集の総譜から読み、楽器が受け渡す動機を一本にしたもの）。書いてある高さのまま。
   // フェルマータは長さを2倍にして書き、横線（最後まで押す）にした。冒頭の2つの動機は、原曲どおり伴奏なし（_）で鳴らす。
   // ハモり（和音の3度・6度）と伴奏（低音とホルンをのばす）は Claude の作。
   unmei:{title:'運命', by:'ベートーヴェン 交響曲第5番 第1楽章（1808年）より', bpm:168, beats:2, vel:84,
@@ -206,7 +206,7 @@ const SONGS = {
     ],
     acc:{style:'hold', slots:2, inst:{bass:'bass', chord:'horn'}, end:'Cm',
       chords:['_ _ | Cm . | . .', '_ _ | G . | . . | . . | . .', 'Cm . | Cm Fm | Cm . | . .', 'Cm . | G7 Ddim | G7 . | . .', 'Cm Fm | G7 . | Cm Fm | G7 .', 'Cm . | . . | Fm/Ab . | G . | . .']}},
-  // 春：ヴィヴァルディ《四季》「春」第1楽章の冒頭（10小節）。旋律は otoutsushi/midi/haru.mid（オイレンブルク版から読み、N が確かめたもの）。書いてある高さのまま。
+  // 春：ヴィヴァルディ《四季》「春」第1楽章の冒頭（10小節）。旋律は midi/haru.mid（オイレンブルク版から読み、N が確かめたもの）。書いてある高さのまま。
   // 8分音符は点（短く）。トリル（32分8つ）は最初の音だけ押し、残りは埋め（*）でメカバードが鳴らす。
   // 最初の弱起のミは lead に書き、刻みの小節の終わりに鳥が歌う。節の終わりの弱起のミは、次の節（返しか、次の呼び）へつながる。
   // ハモりは3度下（第2ヴァイオリンの書き方にならった）。和音に合わない所は5度・6度にした。伴奏（8分で刻む低音）は Claude の作。
@@ -224,7 +224,7 @@ const SONGS = {
     ],
     acc:{style:'pulse', slots:4, inst:{bass:'pizz', chord:'piano'}, end:'E',
       chords:['E . . . | E . . . | E F#m B7 .', 'E . . . | E . . . | E F#m B7 .', 'E F#m A E | E F#m A E | A E E/B B7 | E . . .']}},
-  // カノン：パッヘルベル《カノン》の第1ヴァイオリン。旋律は otoutsushi/midi/canon.mid（WIMA のイッキング浄書の版から読んだもの。楽譜の19〜22小節が第5・第6節）。書いてある高さのまま。
+  // カノン：パッヘルベル《カノン》の第1ヴァイオリン。旋律は midi/canon.mid（WIMA のイッキング浄書の版から読んだもの。楽譜の19〜22小節が第5・第6節）。書いてある高さのまま。
   // 節は低音の繰り返し（2小節）にそろえた。低音だけの最初の2小節は省いた。第5・第6節は8分の位置の音だけ押し、32分は埋め（*）。
   // ハモりの第1〜4節は、2小節おくれて入る第2ヴァイオリンの音（第3節は4分を8分で刻み直した）。第5・第6節は3度下。伴奏の低音は原曲の低音。
   canon:{title:'カノン', by:'パッヘルベル（17世紀）', bpm:60, beats:4, vel:80,

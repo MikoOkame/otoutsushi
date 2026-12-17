@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """音写しの明朝体（しっぽり明朝 B1）を、画面で使う字だけに絞って assets/fonts/ に書き出す。
 
-  python3 otoutsushi/tools/font.py [元の TTF があるフォルダ]
+  python3 tools/font.py [元の TTF があるフォルダ]
 
 - 元の TTF（1 本 15MB）は google/fonts の ofl/shipporiminchob1/ から取る。フォルダに無ければ、そこから落とす。
 - 使う字：src/index.html と src/js/*.js の注釈を除いた中身の字＋ASCII＋ひらがな・カタカナ全部＋よく使う記号。

@@ -3,31 +3,12 @@
 ブリキのメカバードが、森の鳥の声を写し取り（音作り）、同じ節を返して（鳴き交わし）、群れに入れてもらうゲーム。
 MIDI検定の知識（シンセの部品と、Gate Time の決まり）を隠し味にしている。設計の経緯は `DESIGN.md`。
 
-- 遊ぶもの：`prototypes/otoutsushi.html`（単体 HTML。約 2.5MB。three.js と鳥の素材と BGM と明朝体を埋め込んでいるので、通信なしで動く）。
-- アーティファクト（非公開）：https://claude.ai/artifact/J5sHkuJT6bujJMYhgBNjtH 。`prototypes/otoutsushi.html` から公開している。直すときは `src/` を直してビルドし、同じ URL に公開し直す。
-- 作り方：`src/` を直して `node otoutsushi/tools/build.mjs`。`prototypes/otoutsushi.html` は手で直さない。
-  - three.js の束は、羽休めの `hane-yasume/vendor/three-bundle.js` を共用する（`otoutsushi/vendor/` に置けば、そちらが先に使われる）。
-  - 鳥のモデルとテクスチャは `shared/bird/` から読む。
-  - BGM「ぜんまいじかけの鳥」は、ビルドのときに `henshin-fuyou/midi/01_kenshu.mid` を読んで埋め込む（`src/index.html` の `{{midi:…}}`）。
-  - 明朝体（しっぽり明朝 B1、SIL OFL 1.1）は `assets/fonts/` の woff2 を埋め込む。画面で使う字だけに絞ってある。画面の文に新しい字を足すとビルドが止まるので、`python3 otoutsushi/tools/font.py` を走らせてからビルドし直す（要るもの：`pip install fonttools brotli`）。
-
-## 試作の範囲（2026-12-07）
-
-- 森の鳥9羽（2026-12-12 に3羽から増やした）：ほし（きらきら星）、みなと（かえるの合唱）、すみれ（かっこう）、きなこ（喜びの歌）、あめ（運命）、くるみ（鳥刺しの歌）、もも（春）、つき（カノン）、そら（メヌエット。最後のボス）。前の鳥が群れに入ると、次の鳥に会える。
-- 部品4つ：OSCILLATOR（喉の発振器。形）、AMP（ふいご。ENVELOPE と LFO で動く。単独では触らない）、ENVELOPE（鳴き方のカム。ATTACK・DECAY・SUSTAIN・RELEASE）、LFO（揺らぎモーター。差し先・RATE・DEPTH）。
-  - 画面の名前は 2026-12-17 にシンセのふつうの英語にした（N の指示。「喉」「ふいご」「くちばし」では意味が伝わらないため）。コードの中の呼び名（osc・cam・motor・bellows・beak）と、この文書の和名は、見た目の比喩として残してある。
-  - 部品は、教える鳥から先で開く。ほし・みなとは発振器だけ、すみれ・きなこ・あめは発振器とカム、くるみ・もも・つきは全部。開いていない部品は、森の鳥の設定に合わせてある。
-  - 部品を足す話（N、2026-12-12「部品は足す。後でやってもらう」）はまだ。今は3つの部品のままで、声の違いを作っている。
-  - FILTER（くちばしの絞り）は、メカバードを自由に弾くときの工房でだけ開く（2026-12-17。下の「2026-12-17 の改修」）。
-- 同じ日に、N が遊んだ感想（原文は `DESIGN.md`）を受けて直した。
-  - 歌う動き。
-  - BGM（ぜんまいじかけの鳥）。
-  - 待っている画面の動き。
-  - 工房の部品の選び方。
-  - 二本の指で交互に押したときの判定。
-  - 鳴き交わしのゲーム性：点・コンボ・ハモり・そらで・節の評価・伴奏。
-  - 画面の見た目と手ごたえ。
-  - 鳥刺しの旋律：楽譜から写した。
+- 遊ぶもの：`dist/otoutsushi.html`（単体 HTML。約 2.5MB。three.js と鳥の素材と BGM と明朝体を埋め込んでいるので、通信なしで動く）。
+- アーティファクト（非公開）：https://claude.ai/artifact/J5sHkuJT6bujJMYhgBNjtH 。`dist/otoutsushi.html` から公開している。直すときは `src/` を直してビルドし、同じ URL に公開し直す。
+- 作り方：`src/` を直して `node tools/build.mjs`。`dist/otoutsushi.html` は手で直さない。
+  - 要るものは全部このリポジトリにある。three.js の束は `vendor/`、鳥のモデルとテクスチャは `assets/bird/`、BGM の MIDI は `midi/01_kenshu.mid`、明朝体は `assets/fonts/`。
+  - 明朝体（しっぽり明朝 B1、SIL OFL 1.1）は画面で使う字だけに絞ってある。画面の文に新しい字を足すとビルドが止まるので、`python3 tools/font.py` を走らせてからビルドし直す（要るもの：`pip install fonttools brotli`）。
+- 2026-12-17 に claude-sandbox（`otoutsushi/` と `prototypes/otoutsushi.html`）から引っ越した。履歴は `git subtree split` で持ってきた。鳥・three.js・BGM の MIDI は claude-sandbox からの写し（`assets/bird/README_sandbox.md` が元の説明）。
 
 ## 2026-12-17 の改修（`TODO.md` の Claude の分）
 
@@ -206,7 +187,7 @@ MIDI検定の知識（シンセの部品と、Gate Time の決まり）を隠し
 ### 旋律の元（2026-12-12）
 
 - ステージの順（N が確定）：ほし → みなと → すみれ → きなこ → あめ → くるみ → もも → つき → そら（ボス）。
-  - 鳥は `shared/bird/` のサンドボックスの鳥。色は Claude が絵から決めた。
+  - 鳥は `assets/bird/` のサンドボックスの鳥。色は Claude が絵から決めた。
 - 旋律の元は `midi/` の MIDI（どれも N が確かめて確定）。強さは手書き、クオンタイズ済み。節の文字列は、この MIDI から機械的に作った（長さ・強さはそのまま）。
   | ファイル | 曲 | 拍子・テンポ | 出典・メモ |
   |---|---|---|---|
@@ -226,7 +207,7 @@ MIDI検定の知識（シンセの部品と、Gate Time の決まり）を隠し
 
 - 鳴き交わし以外の画面で流す。メカバードのテーマとして、音写しでの曲名を「ぜんまいじかけの鳥 〜自分だけの声を探して〜」にした（2026-12-13、N が確定）。
 - 曲は、返信不要の鍵盤ステージの曲「検収」と同じもの。返信不要の側の曲名は「検収」のまま。ファイル名や変数名（`01_kenshu.mid`・`KENSHU`）も元のまま。
-  - 元は `henshin-fuyou/midi/01_kenshu.mid`（♩=92。Loop の印のとおり 128拍で回る）。
+  - 元は `midi/01_kenshu.mid`（claude-sandbox の `henshin-fuyou/midi/` から写したもの）（♩=92。Loop の印のとおり 128拍で回る）。
   - ビルドのときに MIDI ファイルを読んで、拍・長さ・ノート番号・強さの表にして埋め込む（`tools/build.mjs` の `midiToSong`）。
   - 読んだ音符が、返信不要の `MUSIC.kenshu` と同じになることを確かめた。
 - 音色は、返信不要のシンセを移した：エレピ・マリンバ・ベース・ビブラフォン・口笛・ドラム。

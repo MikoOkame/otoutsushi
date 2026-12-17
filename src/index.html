@@ -14,14 +14,14 @@
     three の部分は羽休めと同じ束（three@0.160.0 の本体・GLTFLoader・SkeletonUtils.clone を esbuild で一つにしたもの。window.THREE / GLTFLoader / cloneSkinned）。
   ・鳥のモデル（MyBird_v1.1_notex.glb）と森の鳥のテクスチャは 羽結び の素材。メカバードのテクスチャは N が描いたもの。どれも 512px に縮めた写し。
   ・コードは最初の <script>（関数 OtoUtsushi）。その下の <script> 二つは three.js と素材（長い一行）なので読まなくていい。
-  ・元は otoutsushi/src/。このファイルは node otoutsushi/tools/build.mjs で作る。手で直さない。
+  ・元は MikoOkame/otoutsushi の src/。このファイルは node tools/build.mjs で作る。手で直さない。
   ・音は Web Audio でその場で合成する（ボタンで起動、先読み予約、世代番号、発音ごとに切断）。
   ・曲のデータは手書き（音名・長さ・印・強さ）。乱数でずらすことはしていない。
-  ・BGM は「ぜんまいじかけの鳥 〜自分だけの声を探して〜」（元は返信不要の曲「検収」。henshin-fuyou/midi/01_kenshu.mid をビルドのときに読み込んだもの）。楽器の合成は返信不要の音源を写した。
+  ・BGM は「ぜんまいじかけの鳥 〜自分だけの声を探して〜」（元は返信不要の曲「検収」。midi/01_kenshu.mid（claude-sandbox の henshin-fuyou/midi/ から写したもの） をビルドのときに読み込んだもの）。楽器の合成は返信不要の音源を写した。
 -->
 <style>
 /* 明朝体：しっぽり明朝 B1（Copyright 2021 The Shippori Mincho Project Authors, https://github.com/fontdasu/ShipporiMincho）。
-   SIL Open Font License 1.1（otoutsushi/assets/fonts/OFL.txt）。画面で使う字だけに絞ったもの（tools/font.py）。 */
+   SIL Open Font License 1.1（assets/fonts/OFL.txt）。画面で使う字だけに絞ったもの（tools/font.py）。 */
 @font-face{font-family:"OU Shippori";font-weight:300 500;font-display:block;src:url(data:font/woff2;base64,{{embed:fonts/shippori-b1-400.woff2}}) format("woff2")}
 @font-face{font-family:"OU Shippori";font-weight:600 900;font-display:block;src:url(data:font/woff2;base64,{{embed:fonts/shippori-b1-700.woff2}}) format("woff2")}
 /* 見た目（2026-12-17、N の指示）：深い紫茶の地に、金の細い線。角は丸めない（丸いのは本物の円だけ）。字は全部明朝。
@@ -455,7 +455,7 @@ details.log summary::-webkit-details-marker{display:none}
 </script>
 <script>{{vendor:three-bundle.js}}
 </script>
-<script>const KENSHU = {{midi:henshin-fuyou/midi/01_kenshu.mid}};</script>
+<script>const KENSHU = {{midi:midi/01_kenshu.mid}};</script>
 <script>const ASSETS = {"glb":"{{embed:bird/MyBird_v1.1_notex.glb}}","tex":{"01_shiro":"{{embed:bird/tex_bird_01_shiro.jpg}}","02_shirube":"{{embed:bird/tex_bird_02_shirube.jpg}}","10_hoshi":"{{embed:bird/tex_bird_10_hoshi.jpg}}","04_sumire":"{{embed:bird/tex_bird_04_sumire.jpg}}","08_kurumi":"{{embed:bird/tex_bird_08_kurumi.jpg}}","05_minato":"{{embed:bird/tex_bird_05_minato.jpg}}","07_kinako":"{{embed:bird/tex_bird_07_kinako.jpg}}","09_ame":"{{embed:bird/tex_bird_09_ame.jpg}}","03_momo":"{{embed:bird/tex_bird_03_momo.jpg}}","11_tsuki":"{{embed:bird/tex_bird_11_tsuki.jpg}}","06_sora":"{{embed:bird/tex_bird_06_sora.jpg}}","mecha":"{{embed:bird/tex_bird_mecha.jpg}}"}};</script>
 <script>OtoUtsushi();</script>
 </body>

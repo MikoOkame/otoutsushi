@@ -1,11 +1,11 @@
-// 音写しの試作を1枚の HTML にまとめる：node otoutsushi/tools/build.mjs
+// 音写しの試作を1枚の HTML にまとめる：node tools/build.mjs
 //   src/index.html の <!--@js--> に src/js/*.js を名前の順でつなげて入れ、
-//   {{vendor:名前}} を three.js の束（羽休めの hane-yasume/vendor/ のものを共用）に、
-//   {{embed:パス}} を素材の base64 に置き換える（素材は otoutsushi/assets/ になければ shared/ から読む）。
-//   {{midi:パス}} は MIDI ファイル（claude-sandbox からのパス）を読んで、曲のデータ（JSON）にする。BGM「検収」に使う。
-//   出力は ../prototypes/otoutsushi.html（単体で動く。通信なし）。
+//   {{vendor:名前}} を three.js の束（vendor/。羽休めと同じ three@0.160.0 の束の写し）に、
+//   {{embed:パス}} を素材の base64 に置き換える（素材は assets/。鳥は claude-sandbox の shared/bird/ から写したもの）。
+//   {{midi:パス}} は MIDI ファイル（このリポジトリからのパス）を読んで、曲のデータ（JSON）にする。BGM「検収」に使う。
+//   出力は dist/otoutsushi.html（単体で動く。通信なし）。
 //   明朝体は assets/fonts/ の woff2（tools/font.py で、使う字だけに絞って作る）。画面の字が増えて足りなくなったら、build が止まる。
-// 直すのは src/ の中だけ。prototypes/otoutsushi.html は手で編集しない。
+// 直すのは src/ の中だけ。dist/otoutsushi.html は手で編集しない。
 // src/js/00_tools.js で関数 OtoUtsushi が開き、99_boot.js の最後の } で閉じる。ファイルは全部その中身。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,19 +23,19 @@ const js = fs.readdirSync(jsDir).filter(f=>f.endsWith('.js')).sort()
   t = t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/gm, '$1');
   const have = new Set(fs.readFileSync(path.join(root, 'assets', 'fonts', 'chars.txt'), 'utf8'));
   const miss = [...new Set(t)].filter(c=>c.codePointAt(0) > 0x7e && !have.has(c));
-  if (miss.length) throw new Error('明朝体に入っていない字がある：' + miss.join('') + '\n  python3 otoutsushi/tools/font.py を走らせてから、もう一度 build する');
+  if (miss.length) throw new Error('明朝体に入っていない字がある：' + miss.join('') + '\n  python3 tools/font.py を走らせてから、もう一度 build する');
 }
 if(!html.includes('<!--@js-->')) throw new Error('src/index.html に <!--@js--> が無い');
 html = html.replace('<!--@js-->', ()=>js);
-const vendorPath = p=>{ const a = path.join(root, 'vendor', p); return fs.existsSync(a) ? a : path.join(root, '..', 'hane-yasume', 'vendor', p); };
+const vendorPath = p=>path.join(root, 'vendor', p);
 html = html.replace(/\{\{vendor:([^}]+)\}\}/g, (_, p)=>fs.readFileSync(vendorPath(p), 'utf8'));
-const assetPath = p=>{ const a = path.join(root, 'assets', p); return fs.existsSync(a) ? a : path.join(root, '..', 'shared', p); };
+const assetPath = p=>path.join(root, 'assets', p);
 html = html.replace(/\{\{embed:([^}]+)\}\}/g, (_, p)=>fs.readFileSync(assetPath(p)).toString('base64'));
-html = html.replace(/\{\{midi:([^}]+)\}\}/g, (_, p)=>JSON.stringify(midiToSong(fs.readFileSync(path.join(root, '..', p)))));
+html = html.replace(/\{\{midi:([^}]+)\}\}/g, (_, p)=>JSON.stringify(midiToSong(fs.readFileSync(path.join(root, p)))));
 if(/\{\{(vendor|embed|midi):/.test(html)) throw new Error('置き換え残りがある');
-const out = path.resolve(root, '..', 'prototypes', 'otoutsushi.html');
+const out = path.join(root, 'dist', 'otoutsushi.html'); fs.mkdirSync(path.dirname(out), {recursive:true});
 fs.writeFileSync(out, html);
-console.log('prototypes/otoutsushi.html を作った（' + (html.length/1024).toFixed(0) + ' KB）');
+console.log('dist/otoutsushi.html を作った（' + (html.length/1024).toFixed(0) + ' KB）');
 
 /* ---- MIDI → 曲のデータ ----
    形式1の MIDI を読み、トラックごとに [拍, 長さ, ノート番号, ベロシティ] の並びにする（拍は4分音符＝1）。
