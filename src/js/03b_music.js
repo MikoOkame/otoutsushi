@@ -2,7 +2,7 @@
    3b. 曲：BGM「ぜんまいじかけの鳥 〜自分だけの声を探して〜」（元は返信不要の「検収」）と、鳴き交わしの伴奏
    楽器の合成は 返信不要（prototypes/henshin-fuyou.html）の音源を写したもの。
    足した楽器は pizz（弦のはじき）・horn・panpipe（パンフルート）・shaker・wood（木魚のような打ち物）。
-   BGM の音符は MIDI（henshin-fuyou/midi/01_kenshu.mid）をビルドのときに読んだもの（KENSHU）。強さもタイミングも MIDI のまま。
+   BGM の音符は MIDI（midi/01_kenshu.mid（claude-sandbox の henshin-fuyou/midi/ から写したもの））をビルドのときに読んだもの（KENSHU）。強さもタイミングも MIDI のまま。
    残響と雑音は、種を決めた xorshift で作る（毎回同じ）。
    ===================================================================== */
 // 伴奏の楽器ごとの音量（返信不要の曲データの gain と同じ役目）
