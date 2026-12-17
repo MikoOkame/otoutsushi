@@ -12,22 +12,35 @@ const Free = {src:null, playing:false, t0:0, cur:0, sd:0.125, spb:0.5, beats:4, 
 const freeVoice = ()=>myVoice(FREE_BIRD);
 const KEY_JA = ['ハ', '嬰ハ', 'ニ', '変ホ', 'ホ', 'ヘ', '嬰ヘ', 'ト', '変イ', 'イ', '変ロ', 'ロ'];   // 調の名前
 
-/* ---- 声の棚（工房の自由モード） ---- */
+/* ---- 声の棚（工房の自由モード） ----
+   棚の声を押すと、その声になり、選んだ印がつく。選んでいるあいだだけ「捨てる」が出て、2回押しで消える（2026-12-17、N の注文）。 */
+const shelfState = {sel:-1, del:0};
+function shelfDisarm(){ if (shelfState.del) clearTimeout(shelfState.del); shelfState.del = 0; }
 function renderShelf(){
   const el0 = $('shelf'); if (!el0) return; save.shelf = save.shelf || [];
+  if (shelfState.sel >= save.shelf.length) shelfState.sel = -1;
   el0.innerHTML = '';
   save.shelf.forEach((v, i)=>{
-    const b = el('button', 'chip shelfv', '声' + (i + 1));
-    b.addEventListener('click', ()=>{ Object.assign(Shop.voice, cloneVoice(v)); changed(true); });
-    b.addEventListener('contextmenu', e=>{ e.preventDefault(); save.shelf.splice(i, 1); persist(); renderShelf(); });
+    const b = el('button', 'chip shelfv' + (i === shelfState.sel ? ' on' : ''), '声' + (i + 1));
+    b.addEventListener('click', ()=>{ shelfDisarm(); shelfState.sel = i; Object.assign(Shop.voice, cloneVoice(v)); changed(true); renderShelf(); });
     el0.appendChild(b);
   });
   const add = el('button', 'chip', save.shelf.length >= SHELF_MAX ? '棚がいっぱい' : '＋ 棚にしまう');
   add.disabled = save.shelf.length >= SHELF_MAX;
-  add.addEventListener('click', ()=>{ save.shelf.push(cloneVoice(Shop.voice)); persist(); renderShelf(); Sound.sfx.tap(); toast('声' + save.shelf.length + 'としてしまった'); });
+  add.addEventListener('click', ()=>{ shelfDisarm(); save.shelf.push(cloneVoice(Shop.voice)); shelfState.sel = save.shelf.length - 1; persist(); renderShelf(); Sound.sfx.tap(); toast('声' + save.shelf.length + 'としてしまった'); });
   el0.appendChild(add);
+  if (shelfState.sel >= 0){
+    const del = el('button', 'chip del' + (shelfState.del ? ' armed' : ''), shelfState.del ? 'もう一度で捨てる' : '声' + (shelfState.sel + 1) + 'を捨てる');
+    del.addEventListener('click', ()=>{
+      Sound.sfx.tap();
+      if (!shelfState.del){ shelfState.del = setTimeout(()=>{ shelfState.del = 0; renderShelf(); }, 2500); renderShelf(); return; }
+      shelfDisarm(); save.shelf.splice(shelfState.sel, 1); shelfState.sel = -1; persist(); renderShelf();
+    });
+    el0.appendChild(del);
+  }
 }
-function goFreeShop(){ goShop(FREE_BIRD); }
+function shelfReset(){ shelfDisarm(); shelfState.sel = -1; }
+function goFreeShop(){ shelfReset(); goShop(FREE_BIRD); }
 
 /* ---- 記録：曲ごとに、鳥ごとの旋律 ---- */
 function freeData(){ const d = save.free = save.free || {}; d.sets = d.sets || {}; if (d.tick === undefined) d.tick = true; return d; }
@@ -59,7 +72,7 @@ function goFree(){
   freeUse(list.find(b=>b.song === d.src) || list[0]);
   if (!freeCast().some(b=>b.id === Free.sel)) Free.sel = 'free';
   show('free'); Music.scene('play');   // BGM は止める（重ねた歌と混ざるので）
-  renderFree(); settle(null);
+  renderFree(); settle(null); faceMecha(false);
   fitToDock('free', flockView({at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.04}));
 }
 function renderFree(){
@@ -89,7 +102,7 @@ function renderCast(){
   for (const b of freeCast()){
     const tr = freeTrack(b.id), c = el('button', 'fcard' + (b.id === Free.sel ? ' on' : '') + (tr.mute ? ' mute' : '') + (Free.arm === b.id ? ' arm' : ''));
     c.style.setProperty('--c', b.color);
-    c.appendChild(el('b', '', b.name));
+    c.appendChild(el('b', '', b.en || b.name));
     c.appendChild(el('span', '', Free.arm === b.id ? '●' : tr.mute ? '休み' : tr.notes.length ? tr.notes.length + '音' : '—'));
     c.addEventListener('click', ()=>{ if (Free.sel === b.id) return; Sound.sfx.tap(); if (Free.arm) freeDisarm(); Free.sel = b.id; Free.forget = 0; renderCast(); });
     box.appendChild(c);

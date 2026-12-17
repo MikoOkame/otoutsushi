@@ -114,7 +114,15 @@ function flyTo(b, dest, yaw, dur, then){
   b.flight = {t:0, dur:dur || 1.1, from:b.pos.clone(), dest:dest.clone(), yaw0:b.yaw, yaw1:yaw, then};
   anim(b, 'flying', {fade:0.12});
 }
-function placeBird(b, p, yaw){ b.pos.copy(p); b.yaw = yaw; b.flight = null; }
+function placeBird(b, p, yaw){ b.pos.copy(p); b.yaw = yaw; b.flight = null; b.turn = null; }
+// その場で向きを変える。回っている間は walk（足踏み）にする（2026-12-17、N の指示）
+function turnTo(b, yaw, dur){
+  if (!b) return;
+  const from = b.turn ? b.turn.yaw1 : b.yaw;
+  if (Math.abs(from - yaw) < 0.01) return;
+  b.turn = {t:0, dur:dur || 0.4 + Math.abs(yaw - b.yaw)*0.35, yaw0:b.yaw, yaw1:yaw};
+  if (!b.flight && b.visible && b.cur !== 'sing' && b.cur !== 'sing_hop') { b.wait = null; anim(b, 'walk', {fade:0.15}); }
+}
 const _q = new THREE.Quaternion(), UP = new V3(0, 1, 0);
 // th：耳に届いている音の時刻、calm：待っている間のしぐさをしてよいか
 function updateBird(b, dt, th, calm){
@@ -126,6 +134,11 @@ function updateBird(b, dt, th, calm){
     if (u > 0.78 && b.cur === 'flying') anim(b, 'landing', {once:true, fade:0.15, then:toIdle(b)});
     if (u >= 1) { const fn = f.then; b.flight = null; if (fn) fn(); }
   } else if (b.visible){
+    if (b.turn){
+      const T = b.turn; T.t += dt; const u = clamp(T.t/T.dur, 0, 1);
+      b.yaw = lerp(T.yaw0, T.yaw1, smooth(u));
+      if (u >= 1){ b.turn = null; if (b.cur === 'walk') anim(b, 'idle', {fade:0.3}); }
+    }
     // 歌う間は sing。歌い終えたら、ふつうの立ち姿へ
     b.songs = b.songs.filter(w=>w[1] + SING_GAP > th - 2);
     const sing = singingAt(b, th);
@@ -151,7 +164,10 @@ function updatePasser(dt, allow){
   if (!b.visible){
     if (!allow) return;
     if ((P.wait -= dt) > 0) return;
-    const keys = Object.keys(TEX).filter(k=>k !== 'mecha');
+    // 枝にとまっている鳥と同じ柄は飛ばさない（同じ鳥が二羽に見える。2026-12-17、N の指摘）
+    const perched = new Set(Object.values(stage.birds).filter(x=>x && x.visible).map(x=>x.tex));
+    const keys = Object.keys(TEX).filter(k=>k !== 'mecha' && !perched.has(k));
+    if (!keys.length) { P.wait = 14; return; }
     setBirdTex(b, keys[Math.floor(P.r()*keys.length)]);
     P.dir = P.r() < 0.5 ? 1 : -1; P.y = 0.75 + P.r()*0.7; P.z = -2.4 - P.r()*1.6; P.dur = 5.5 + P.r()*3; P.t = 0;
     b.visible = true; b.yaw = P.dir > 0 ? FACE_RIGHT : FACE_LEFT; anim(b, 'flying', {fade:0});
@@ -174,6 +190,9 @@ const SEAT = {forest:new V3(-0.5, 0, 0), mecha:new V3(0.5, 0, 0)};
 const FLOCK_SEATS = [{x:1.08, z:-0.05}, {x:-1.1, z:-0.07},
   {x:0.25, back:true}, {x:-0.25, back:true}, {x:0.75, back:true}, {x:-0.75, back:true}, {x:1.25, back:true}, {x:-1.25, back:true}, {x:1.75, back:true}];
 const FACE_RIGHT = Math.PI/2, FACE_LEFT = -Math.PI/2, FACE_FRONT = 0;
+// メカバードの向き：相手の鳥と向き合うのは、出会い・工房・鳴き交わしだけ。待っている画面では、ほかの鳥と同じく前（少し内向き）を向く
+const MECHA_REST = -0.3;
+function faceMecha(toBird){ turnTo(stage.mecha, toBird ? FACE_LEFT : MECHA_REST); }
 // 枝の高さ（x に合わせて、枝の芯の少し上）
 function perchY(x){ return -0.035 - 0.0068*x*x + 0.055; }
 const seatAt = (x, z)=>new V3(x, perchY(x), z || 0);

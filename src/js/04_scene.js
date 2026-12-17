@@ -82,7 +82,7 @@ const envMap = (()=>{ const pm = new THREE.PMREMGenerator(renderer); const rt = 
 
 /* ---- 空と遠くの森（世界の奥に置いた一枚の板に、シェーダーで描く。不透明） ---- */
 const skyU = {uTime:{value:0}, uDawn:{value:0.75}};
-const sky = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.ShaderMaterial({uniforms:skyU, depthWrite:false, fog:false,
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(160, 30), new THREE.ShaderMaterial({uniforms:skyU, depthWrite:false, fog:false,
   vertexShader:'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
   fragmentShader:`
     precision highp float; varying vec3 vW; uniform float uTime, uDawn;
@@ -174,14 +174,16 @@ const motes = (()=>{
 
 /* ---- カメラ：画面の上の帯（band）に、世界の範囲（中心 cx,cy、半幅 hw、半高 hv）を収める ---- */
 // sway：カメラがゆっくり漂う大きさ（タイトルは大きく、鳴き交わしの間はほとんど動かさない）
-const view = {cx:0, cy:0.2, hw:1.35, hv:0.55, band:1, at:0.5, D:7, sway:0.04};
+// yaw：カメラを、見る先のまわりに回す角度（0＝真正面、＋で右から）。鳴き交わしで、歌っている鳥を前から映すのに使う。指定がなければ 0 に戻す
+const view = {cx:0, cy:0.2, hw:1.35, hv:0.55, band:1, at:0.5, D:7, sway:0.04, yaw:0};
 const viewGoal = {...view};
-function setView(v, instant){ Object.assign(viewGoal, v); if (instant) Object.assign(view, viewGoal); }
+function setView(v, instant){ Object.assign(viewGoal, {yaw:0}, v); if (instant) Object.assign(view, viewGoal); }
 let VW = 1, VH = 1;
 let viewT = 0;
 function applyView(dt, t){
   for (const k of ['cx', 'cy', 'hw', 'hv', 'band', 'at']) view[k] = dt == null ? viewGoal[k] : damp(view[k], viewGoal[k], 4, dt);
   view.sway = dt == null ? viewGoal.sway : damp(view.sway, viewGoal.sway, 1.2, dt);
+  view.yaw = dt == null ? viewGoal.yaw : damp(view.yaw, viewGoal.yaw, 2.6, dt);
   if (t != null) viewT = t;
   const W = VW, H = VH, Hb = H*view.band;
   const s = Math.min(W/(2*view.hw), Hb/(2*view.hv), 0.6*Math.min(W, H));   // 1 単位あたりの画素（大きい画面で鳥が大きくなりすぎないように）
@@ -193,7 +195,8 @@ function applyView(dt, t){
   // ゆっくり漂う（カメラが動く量より、見る先が動く量を小さくして、手前の枝と奥の空をずらして見せる）
   const T = viewT, A = view.sway;
   const sx = (Math.sin(T*0.13) + 0.5*Math.sin(T*0.31 + 1.7))*A, sy = (Math.sin(T*0.097 + 0.6) + 0.4*Math.sin(T*0.23))*A*0.45, sz = Math.sin(T*0.071 + 2.1)*A*2;
-  camera.position.set(view.cx + sx, view.cy + 0.25 + sy, view.D + sz); camera.lookAt(view.cx + sx*0.35, view.cy + 0.25 - 0.03*view.D + sy*0.35, 0);
+  const Dz = view.D + sz, sn = Math.sin(view.yaw), cs = Math.cos(view.yaw);
+  camera.position.set(view.cx + sx*cs + sn*Dz, view.cy + 0.25 + sy, cs*Dz - sx*sn); camera.lookAt(view.cx + sx*0.35, view.cy + 0.25 - 0.03*view.D + sy*0.35, 0);
 }
 function resize(){
   VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH, false); applyView();

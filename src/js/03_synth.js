@@ -21,7 +21,7 @@ const Sound = (()=>{
     const conv = ctx.createConvolver(); conv.buffer = makeIR(1.8);
     verbSend = ctx.createGain(); verbSend.gain.value = 1; const wet = ctx.createGain(); wet.gain.value = 0.32;
     verbSend.connect(conv); conv.connect(wet); wet.connect(master);
-    // 左に森の鳥、右にメカバード。どちらも同じ絞り（くちばしはまだ開けない部品なので、固定）
+    // 左に森の鳥、右にメカバード。どちらも同じ絞り（FILTER を LFO で動かすときは、音ごとの絞りを別に挟む）
     for (const [k, pan] of [['bird', -0.28], ['mecha', 0.28], ['ui', 0]]){
       const g = ctx.createGain(); g.gain.value = 1;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.Q.value = 0.6;
@@ -82,11 +82,19 @@ const Sound = (()=>{
     const env = ctx.createGain(); const peak = peakOf(V, vel);
     env.gain.setValueAtTime(0, t0); env.gain.linearRampToValueAtTime(peak, t0 + a); env.gain.linearRampToValueAtTime(peak*V.s, t0 + a + d);
     const trem = ctx.createGain(); trem.gain.value = 1;
-    o.connect(env); env.connect(trem); trem.connect(decks[deck]);
     const nodes = [env, trem]; let lfo = null;
-    if (V.lfo && V.lfo.to !== 'none' && V.lfo.depth > 0){
+    const onLfo = V.lfo && V.lfo.to !== 'none' && V.lfo.depth > 0;
+    // FILTER（くちばし）：この音だけの絞りを挟み、LFO で開け閉めする（ワウ）
+    let filt = null;
+    if (onLfo && V.lfo.to === 'beak'){
+      filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = LFO_FILTER_HZ; filt.Q.value = LFO_FILTER_Q;
+      o.connect(filt); filt.connect(env); nodes.push(filt);
+    } else o.connect(env);
+    env.connect(trem); trem.connect(decks[deck]);
+    if (onLfo){
       lfo = ctx.createOscillator(); lfo.frequency.value = V.lfo.rate; const lg = ctx.createGain();
       if (V.lfo.to === 'pitch') { lg.gain.value = V.lfo.depth*LFO_PITCH_CENTS; lfo.connect(lg); lg.connect(o.detune); }
+      else if (filt) { lg.gain.value = V.lfo.depth*LFO_FILTER_CENTS; lfo.connect(lg); lg.connect(filt.detune); }
       else { const A = V.lfo.depth*LFO_AMP; trem.gain.value = 1 - A/2; lg.gain.value = A/2; lfo.connect(lg); lg.connect(trem.gain); }
       nodes.push(lg); lfo.start(t0);
     }

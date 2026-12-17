@@ -1,13 +1,14 @@
 /* =====================================================================
    6. 声の工房（音作り）
    部品は、断面図の下の札（タブ）か、断面図の部品をたたいて選び、下の板で調整する。
-   発振器＝VCO と波形、ふいご＝VCA、カム＝ADSR、揺らぎモーター＝LFO と送り先。ゲームの中では、この言葉は出さない。
+   発振器＝OSCILLATOR、ふいご＝AMP、カム＝ENVELOPE（ADSR）、揺らぎモーター＝LFO と送り先（PITCH・AMP・FILTER）、くちばし＝FILTER。
+   画面の名前はシンセのふつうの英語にする（和語の作り訳は意味が伝わらない。2026-12-17、N の指示）。コードの中の呼び名（cam・motor・bellows・beak）はそのまま。
    ===================================================================== */
-const PART_NAME = {osc:'喉の発振器', cam:'鳴き方のカム', motor:'揺らぎモーター'};
-const WAVE_LABEL = {sine:'まる', square:'しかく', sawtooth:'ギザギザ', triangle:'さんかく'};
+const PART_NAME = {osc:'OSCILLATOR', cam:'ENVELOPE', motor:'LFO'};
+const WAVE_LABEL = {sine:'SINE', square:'SQUARE', sawtooth:'SAW', triangle:'TRIANGLE'};
 const WAVES = ['sine', 'square', 'sawtooth', 'triangle'];
-const LFO_TO_LABEL = {none:'はずす', pitch:'喉', amp:'ふいご', beak:'くちばし'};
-const fmtSec = s=>s < 0.1 ? (s*1000).toFixed(0) + 'ミリ秒' : s.toFixed(2) + '秒';
+const LFO_TO_LABEL = {none:'OFF', pitch:'PITCH', amp:'AMP', beak:'FILTER'};
+const fmtSec = s=>s < 0.1 ? (s*1000).toFixed(0) + ' ms' : s.toFixed(2) + ' s';
 function wavePath(wave, x, y, w, h, cycles){
   let d = ''; const n = 64*cycles;
   for (let i = 0; i <= n; i++){ const u = i/n, v = waveAt(wave, u*cycles + (wave === 'sine' || wave === 'triangle' ? 0 : 0.0001)); d += (i ? 'L' : 'M') + (x + u*w).toFixed(1) + ' ' + (y - v*h/2).toFixed(1); }
@@ -20,11 +21,11 @@ const Shop = {bird:null, sel:'osc', voice:null, heard:false, sim:null, cut:{}, p
 
 /* ---- 断面図（SVG。左向きのメカバード） ---- */
 function buildCut(){
-  const B = Shop.bird, open = p=>B.parts.includes(p);
-  const lockIco = (x, y)=>`<g transform="translate(${x},${y})" stroke="currentColor" fill="none" stroke-width="1.3"><rect x="-4.5" y="-1" width="9" height="7" rx="1.5"/><path d="M-2.6 -1v-2.2a2.6 2.6 0 0 1 5.2 0V-1"/></g>`;
+  const B = Shop.bird, open = p=>B.parts.includes(p), beakOpen = !!B.free;   // FILTER（くちばし）はメカバードを自由に弾くときだけ開く（2026-12-17）
+  const lockIco = (x, y)=>`<g transform="translate(${x},${y})" stroke="currentColor" fill="none" stroke-width="1.3"><rect x="-4.5" y="-1" width="9" height="7"/><path d="M-2.6 -1v-2.2a2.6 2.6 0 0 1 5.2 0V-1"/></g>`;
   const svg = `
   <defs>
-    <linearGradient id="shellG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25332f"/><stop offset="1" stop-color="#18221f"/></linearGradient>
+    <linearGradient id="shellG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2b2f"/><stop offset="1" stop-color="#2a1f22"/></linearGradient>
   </defs>
   <g stroke="#c9a35a" stroke-width="1.6" fill="url(#shellG)" stroke-linejoin="round">
     <path d="M286 70 L346 48 L340 72 L352 80 L288 98 Z"/>
@@ -42,55 +43,56 @@ function buildCut(){
 
   <g class="part${open('osc') ? '' : ' lock'}" data-part="osc">
     <rect x="70" y="52" width="58" height="104" fill="transparent"/>
-    <circle cx="98" cy="74" r="16" fill="#0e1513" stroke="#ecc97a" stroke-width="1.6"/>
+    <circle cx="98" cy="74" r="16" fill="#2a1f22" stroke="#ecc97a" stroke-width="1.6"/>
     ${open('osc') ? '<circle class="hot" cx="98" cy="74" r="19"/>' : ''}
     <path id="cutWave" d="" stroke="#ecc97a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
-    <circle id="cutJackPitch" cx="98" cy="55" r="3" fill="#0e1513" stroke="#ecc97a" stroke-width="1.2"/>
-    <circle class="lamp" id="lamp_osc" cx="80" cy="148" r="3.2" fill="#3a443f"/>
-    <text class="lbl" x="87" y="151.5">発振器</text>
+    <circle id="cutJackPitch" cx="98" cy="55" r="3" fill="#2a1f22" stroke="#ecc97a" stroke-width="1.2"/>
+    <circle class="lamp" id="lamp_osc" cx="80" cy="148" r="3.2" fill="#4a3a3c"/>
+    <text class="lbl" x="87" y="151.5">OSC</text>
   </g>
-  <g class="part lock" data-part="beak" style="opacity:.55">
+  <g class="part${beakOpen ? '' : ' lock'}" data-part="beak"${beakOpen ? '' : ' style="opacity:.55"'}>
     <rect x="20" y="44" width="40" height="34" fill="transparent"/>
-    <circle cx="50" cy="56" r="3" fill="#0e1513" stroke="#8f7a52" stroke-width="1.2"/>
+    <circle id="cutJackBeak" cx="50" cy="56" r="3" fill="#2a1f22" stroke="${beakOpen ? '#ecc97a' : '#8f7a52'}" stroke-width="1.2"/>
+    ${beakOpen ? '<text class="lbl" x="22" y="74">FILTER</text>' : ''}
   </g>
   <g class="part" data-part="bellows">
     <rect x="132" y="50" width="48" height="106" fill="transparent"/>
     <g id="cutBellows">
-      <rect x="140" y="58" width="34" height="4" rx="1.5" fill="#c9a35a"/>
+      <rect x="140" y="58" width="34" height="4" fill="#c9a35a"/>
       <path id="cutBellowsSkin" d="" fill="#3a3324" stroke="#c9a35a" stroke-width="1.2" stroke-linejoin="round"/>
-      <rect id="cutBellowsFoot" x="140" y="92" width="34" height="4" rx="1.5" fill="#c9a35a"/>
+      <rect id="cutBellowsFoot" x="140" y="92" width="34" height="4" fill="#c9a35a"/>
     </g>
-    <circle id="cutJackAmp" cx="157" cy="54" r="3" fill="#0e1513" stroke="#ecc97a" stroke-width="1.2"/>
-    <text class="lbl" x="142" y="151.5">ふいご</text>
+    <circle id="cutJackAmp" cx="157" cy="54" r="3" fill="#2a1f22" stroke="#ecc97a" stroke-width="1.2"/>
+    <text class="lbl" x="142" y="151.5">AMP</text>
   </g>
   <g class="part${open('cam') ? '' : ' lock'}" data-part="cam">
     <rect x="196" y="76" width="48" height="80" fill="transparent"/>
     <g id="cutCamRot" transform="translate(220,98)"><path id="cutCam" d="" fill="#3a3324" stroke="#ecc97a" stroke-width="1.5"/><circle r="2.6" fill="#ecc97a"/></g>
     ${open('cam') ? '<circle class="hot" cx="220" cy="98" r="19"/>' : ''}
-    <circle class="lamp" id="lamp_cam" cx="206" cy="148" r="3.2" fill="#3a443f"/>
-    <text class="lbl" x="213" y="151.5">カム</text>
+    <circle class="lamp" id="lamp_cam" cx="206" cy="148" r="3.2" fill="#4a3a3c"/>
+    <text class="lbl" x="213" y="151.5">ENV</text>
     ${open('cam') ? '' : lockIco(240, 148)}
   </g>
   <g class="part${open('motor') ? '' : ' lock'}" data-part="motor">
     <rect x="246" y="46" width="70" height="110" fill="transparent"/>
-    <rect x="252" y="52" width="30" height="20" rx="4" fill="#0e1513" stroke="#ecc97a" stroke-width="1.5"/>
+    <rect x="252" y="52" width="30" height="20" fill="#2a1f22" stroke="#ecc97a" stroke-width="1.5"/>
     <g id="cutMotRot" transform="translate(267,62)"><circle r="6" fill="none" stroke="#c9a35a" stroke-width="1.2"/><circle cx="3.2" r="2.4" fill="#ecc97a"/></g>
     ${open('motor') ? '<circle class="hot" cx="267" cy="62" r="17"/>' : ''}
-    <circle class="lamp" id="lamp_motor" cx="278" cy="148" r="3.2" fill="#3a443f"/>
-    <text class="lbl" x="285" y="151.5">揺らぎ</text>
+    <circle class="lamp" id="lamp_motor" cx="278" cy="148" r="3.2" fill="#4a3a3c"/>
+    <text class="lbl" x="285" y="151.5">LFO</text>
     ${open('motor') ? '' : lockIco(324, 148)}
   </g>
   <path id="cutCable" d="" stroke="#e58a74" stroke-width="2.4" fill="none" stroke-linecap="round"/>
   <circle id="cutPlug" r="3.4" fill="#e58a74"/>
-  <rect id="cutSel" x="0" y="0" width="0" height="0" rx="10" fill="none" stroke="#ecc97a" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  <rect id="cutSel" x="0" y="0" width="0" height="0" fill="none" stroke="#ecc97a" stroke-width="1.4" stroke-dasharray="4 3"/>`;
   const cut = $('cut'); cut.innerHTML = svg;
   if (!open('osc')) cut.querySelector('[data-part="osc"]').style.opacity = 0.5;
   if (!open('cam')) cut.querySelector('[data-part="cam"]').style.opacity = 0.45;
   if (!open('motor')) { cut.querySelector('[data-part="motor"]').style.opacity = 0.45; }
   cut.querySelectorAll('.part').forEach(g=>g.addEventListener('click', ()=>{
-    const p = g.dataset.part;
-    if (p === 'bellows') { toast('ふいごは、カムと揺らぎで動く'); return; }
-    if (p === 'beak') { toast('くちばしの絞りは、まだ開けられない'); return; }
+    let p = g.dataset.part;
+    if (p === 'bellows') { toast('AMP は ENVELOPE と LFO で動く'); return; }
+    if (p === 'beak') { if (!beakOpen) { toast('FILTER は「自由に弾く」で使える'); return; } p = 'motor'; }   // FILTER は LFO で動かすので、LFO の板を開く
     if (p !== Shop.sel) selectPart(p);
   }));
   Shop.cut = {wave:$('cutWave'), skin:$('cutBellowsSkin'), foot:$('cutBellowsFoot'), cam:$('cutCam'), camRot:$('cutCamRot'), motRot:$('cutMotRot'), cable:$('cutCable'), plug:$('cutPlug'), sel:$('cutSel')};
@@ -101,10 +103,10 @@ const SEL_BOX = {osc:[76, 52, 44, 44], cam:[198, 76, 44, 44], motor:[246, 46, 42
 const PART_ICON = {
   osc:'<svg viewBox="0 0 24 24"><path d="M2.5 12c2.2-6.5 4.3-6.5 6.4 0s4.2 6.5 6.3 0 4.2-6.5 6.3 0"/></svg>',
   cam:'<svg viewBox="0 0 24 24"><path d="M12 3.5c5 0 8.5 3.8 8.5 8.5S17 20.5 12 20.5 4.5 17 5.5 12 8 3.5 12 3.5z"/><circle cx="12" cy="12" r="1.8"/></svg>',
-  motor:'<svg viewBox="0 0 24 24"><rect x="3.5" y="7" width="12" height="10" rx="2.5"/><path d="M15.5 12h3.5M19 9.5v5"/><circle cx="9.5" cy="12" r="2"/></svg>',
+  motor:'<svg viewBox="0 0 24 24"><rect x="3.5" y="7" width="12" height="10"/><path d="M15.5 12h3.5M19 9.5v5"/><circle cx="9.5" cy="12" r="2"/></svg>',
 };
-const LOCK_ICON = '<svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8.2a3 3 0 0 1 6 0V11"/></svg>';
-const TAB_NAME = {osc:'発振器', cam:'カム', motor:'揺らぎ'};
+const LOCK_ICON = '<svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9"/><path d="M9 11V8.2a3 3 0 0 1 6 0V11"/></svg>';
+const TAB_NAME = {osc:'OSC', cam:'ENVELOPE', motor:'LFO'};
 function buildTabs(){
   const B = Shop.bird, box = $('partTabs'); box.innerHTML = '';
   for (const p of ['osc', 'cam', 'motor']){
@@ -133,7 +135,7 @@ function drawCutStatic(){
   for (let i = 0; i <= n; i++){ const th = i/n*Math.PI*2, e = envShape(v, i/n*total, gate), r = 9 + e*7; d += (i ? 'L' : 'M') + (Math.cos(th - Math.PI/2)*r).toFixed(1) + ' ' + (Math.sin(th - Math.PI/2)*r).toFixed(1); }
   C.cam.setAttribute('d', d + 'Z');
   // ケーブル
-  const from = [267, 52], to = v.lfo.to === 'pitch' ? [98, 55] : v.lfo.to === 'amp' ? [157, 54] : null;
+  const from = [267, 52], to = v.lfo.to === 'pitch' ? [98, 55] : v.lfo.to === 'amp' ? [157, 54] : v.lfo.to === 'beak' ? [50, 56] : null;
   if (to){ C.cable.setAttribute('d', `M${from[0]} ${from[1]} C ${from[0]} 8, ${to[0] + 26} 6, ${to[0]} ${to[1] - 3}`); C.plug.setAttribute('cx', to[0]); C.plug.setAttribute('cy', to[1] - 3); }
   else { C.cable.setAttribute('d', `M${from[0]} ${from[1]} C ${from[0]} 24, 304 22, 308 40`); C.plug.setAttribute('cx', 308); C.plug.setAttribute('cy', 42); }
   const sb = SEL_BOX[Shop.sel]; C.sel.setAttribute('x', sb[0]); C.sel.setAttribute('y', sb[1]); C.sel.setAttribute('width', sb[2]); C.sel.setAttribute('height', sb[3]);
@@ -172,13 +174,13 @@ function selectPart(p, quiet){
     return;
   }
   if (p === 'osc'){
-    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.osc}<small>声の波のかたち</small></div>
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.osc}<small>WAVEFORM</small></div>
       <canvas class="scope" id="scOsc"></canvas>
       <div class="shapes">${WAVES.map(w=>`<button class="shape" data-w="${w}"><svg viewBox="0 0 34 20"><path d="${wavePath(w, 2, 10, 30, 14, 1)}"/></svg>${WAVE_LABEL[w]}</button>`).join('')}</div></div>`;
     pane.querySelectorAll('.shape').forEach(b=>b.addEventListener('click', ()=>{ Shop.voice.wave = b.dataset.w; changed(true); }));
   }
   if (p === 'cam'){
-    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>棒を動かす</small></div>
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.cam}<small>ADSR</small></div>
       <canvas class="scope" id="scCam"></canvas>
       <div class="reads"><div id="phA">ATTACK<b id="rdA"></b></div><div id="phD">DECAY<b id="rdD"></b></div><div id="phS">SUSTAIN<b id="rdS"></b></div><div id="phR">RELEASE<b id="rdR"></b></div></div>
       <div class="camBtns"><button class="cbtn" id="btnCamMe">▶ 自分の一音</button><button class="cbtn" id="btnCamModel">▶ お手本の一音</button></div></div>`;
@@ -187,10 +189,10 @@ function selectPart(p, quiet){
     $('btnCamModel').addEventListener('click', ()=>{ if (!Shop.heard) return; camLoopStop(); camNote('model'); });
   }
   if (p === 'motor'){
-    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.motor}<small>ケーブルの差し先</small></div>
-      <div class="jacks">${['none', 'pitch', 'amp', 'beak'].map(k=>`<button class="jack" data-k="${k}"${k === 'beak' ? ' disabled' : ''}>${LFO_TO_LABEL[k]}</button>`).join('')}</div>
-      <div class="slider"><label>はやさ</label><input type="range" id="rgRate" min="0" max="1000"><output id="otRate"></output></div>
-      <div class="slider"><label>ふかさ</label><input type="range" id="rgDepth" min="0" max="100"><output id="otDepth"></output></div>
+    pane.innerHTML = `<div class="pane"><div class="paneT">${PART_NAME.motor}<small>DESTINATION</small></div>
+      <div class="jacks">${['none', 'pitch', 'amp', 'beak'].map(k=>`<button class="jack" data-k="${k}"${k === 'beak' && !B.free ? ' disabled' : ''}>${LFO_TO_LABEL[k]}</button>`).join('')}</div>
+      <div class="slider"><label>RATE</label><input type="range" id="rgRate" min="0" max="1000"><output id="otRate"></output></div>
+      <div class="slider"><label>DEPTH</label><input type="range" id="rgDepth" min="0" max="100"><output id="otDepth"></output></div>
       <canvas class="scope" id="scMot"></canvas></div>`;
     pane.querySelectorAll('.jack').forEach(b=>b.addEventListener('click', ()=>{ Shop.voice.lfo.to = b.dataset.k; changed(true); }));
     const rr = $('rgRate'), rd = $('rgDepth');
@@ -209,14 +211,14 @@ function refreshPane(){
     $('partPane').querySelectorAll('.jack').forEach(b=>b.classList.toggle('on', b.dataset.k === v.lfo.to));
     const rr = $('rgRate'), rd = $('rgDepth'), off = v.lfo.to === 'none';
     rr.value = Math.round(Math.log(v.lfo.rate/0.5)/Math.log(24)*1000); rd.value = Math.round(v.lfo.depth*100); rr.disabled = rd.disabled = off;
-    $('otRate').textContent = v.lfo.rate.toFixed(1) + '回/秒'; $('otDepth').textContent = pct(v.lfo.depth) + '%';
+    $('otRate').textContent = v.lfo.rate.toFixed(1) + ' Hz'; $('otDepth').textContent = pct(v.lfo.depth) + '%';
     drawMot();
   }
 }
 function scopeCtx(c){
   const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3), w = Math.max(10, r.width), h = +c.dataset.h || 100;
   if (c.width !== Math.round(w*dpr) || c.height !== Math.round(h*dpr)) { c.width = Math.round(w*dpr); c.height = Math.round(h*dpr); c.style.height = h + 'px'; }
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#101816'; g.fillRect(0, 0, w, h);   // 不透明に塗ってから描く
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#22191c'; g.fillRect(0, 0, w, h);   // 不透明に塗ってから描く
   return {g, w, h};
 }
 function layoutScopes(){ const o = $('scOsc'), c = $('scCam'), m = $('scMot'); if (o) o.dataset.h = 96; if (c) c.dataset.h = 150; if (m) m.dataset.h = 62; }
@@ -236,13 +238,13 @@ function drawOsc(){
     const x = x0 + k*bw + bw*0.18, bh = Math.sqrt(hm[k])*(base - top);
     g.fillStyle = INK; g.fillRect(x, base - bh, bw*0.64, bh);
     if (show){ const th = Math.sqrt(ht[k])*(base - top); g.fillStyle = GOLD; g.fillRect(x - 2, base - th - 1.5, bw*0.64 + 4, 3); }
-    g.fillStyle = 'rgba(246,240,228,.45)'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText(k + 1, x + bw*0.32, h - 4);
+    g.fillStyle = 'rgba(246,240,228,.45)'; g.font = '9px ' + FONT; g.textAlign = 'center'; g.fillText(k + 1, x + bw*0.32, h - 4);
   }
   legend(g, w, show);
 }
 function legend(g, w, show, right){
   return;   // 実線＝自分・点線＝お手本は見れば分かるので書かない（2026-12-12、N の注文）
-  g.font = '600 9.5px sans-serif';
+  g.font = '600 9.5px ' + FONT;
   const a = '━ 自分', b = show ? '┅ お手本' : '┅ お手本（聞くと見える）', wa = g.measureText(a).width, wb = g.measureText(b).width, x = right ? w - 8 - wb - 10 - wa : 8;
   g.textAlign = 'left'; g.fillStyle = INK; g.fillText(a, x, 11);
   g.fillStyle = show ? GOLD : DIMC; g.fillText(b, x + wa + 10, 11);
@@ -260,7 +262,7 @@ function drawCam(){
   const {g, w, h} = scopeCtx($('scCam')), v = Shop.voice, T = Shop.bird.voice, show = guideOn(), G = camGeom(w, h);
   g.strokeStyle = 'rgba(246,240,228,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(G.x0 + G.PW, G.bot); g.stroke();
   g.setLineDash([2, 3]); g.beginPath(); g.moveTo(G.relX, G.top - 6); g.lineTo(G.relX, G.bot); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'center';
+  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px ' + FONT; g.textAlign = 'center';
   const shape = (vv, col, dash, fill)=>{
     const P = camPts(vv, G); g.beginPath(); g.moveTo(G.x0, G.bot); g.lineTo(P.xa, G.top); g.lineTo(P.xd, P.ys); g.lineTo(G.relX, P.ys); g.lineTo(P.xr, G.bot);
     if (fill) { g.fillStyle = 'rgba(246,240,228,.09)'; g.fill(); }
@@ -276,7 +278,7 @@ function drawCam(){
   const hot = k=>camDrag === k ? '#fff3cf' : 'rgba(246,240,228,.75)';
   vbar(P.xa, hot('a'), false, camDrag === 'a' ? 3 : 2); vbar(P.xd, hot('d'), false, camDrag === 'd' ? 3 : 2); vbar(P.xr, hot('r'), false, camDrag === 'r' ? 3 : 2); hbar(P.ys, hot('s'), false, camDrag === 's' ? 3 : 2);
   // つまみ（棒の端の札）
-  const tab = (x, y, t, k)=>{ g.font = '700 9.5px sans-serif'; const tw = g.measureText(t).width + 10; g.fillStyle = camDrag === k ? GOLD : '#2a3430'; rr(g, x - tw/2, y - 8, tw, 15, 4); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 1; g.stroke(); g.fillStyle = camDrag === k ? '#1d1a10' : INK; g.textAlign = 'center'; g.fillText(t, x, y + 3); };
+  const tab = (x, y, t, k)=>{ g.font = '700 9.5px ' + FONT; const tw = g.measureText(t).width + 10; g.fillStyle = camDrag === k ? GOLD : '#3a2c2f'; rr(g, x - tw/2, y - 8, tw, 15, 4); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 1; g.stroke(); g.fillStyle = camDrag === k ? '#1d1a10' : INK; g.textAlign = 'center'; g.fillText(t, x, y + 3); };
   tab(P.xa, G.bot + 9, 'ATTACK', 'a'); tab(P.xd, G.bot + 9, 'DECAY', 'd'); tab(P.xr, G.bot + 9, 'RELEASE', 'r');
   tab(G.x0 + 24, clamp(P.ys, G.top + 6, G.bot - 8), 'SUSTAIN', 's');
   legend(g, w, show, true);
@@ -294,7 +296,7 @@ function drawCam(){
     } else { const u = (e - H)/pv.r; lv = lvlAt(H)*(1 - u); x = G.relX + (Q.xr - G.relX)*u; ph = 'R'; }
     const y = G.bot - (G.bot - G.top)*lv, col = pv.who === 'me' ? '#fff3cf' : GOLD;
     g.fillStyle = col; g.fillRect(Math.round(x), G.top - 4, 1.5, G.bot - G.top + 4);
-    g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI*2); g.fill(); g.strokeStyle = '#101816'; g.lineWidth = 1.5; g.stroke();
+    g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI*2); g.fill(); g.strokeStyle = '#22191c'; g.lineWidth = 1.5; g.stroke();
   }
   for (const k of ['A', 'D', 'S', 'R']){ const el2 = $('ph' + k); if (el2) el2.classList.toggle('on', ph === k || false); }
 }
@@ -336,8 +338,8 @@ function drawMot(){
   if (show) wav(T.lfo, GOLD, true);
   wav(v.lfo, INK, false);
   legend(g, w, show);
-  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px sans-serif'; g.textAlign = 'right'; g.fillText('1秒', w - 8, h - 4);
-  if (show && T.lfo.to !== 'none'){ g.textAlign = 'right'; g.fillStyle = GOLD; g.fillText('お手本の差し先：' + LFO_TO_LABEL[T.lfo.to], w - 8, 11); }
+  g.fillStyle = 'rgba(246,240,228,.4)'; g.font = '9px ' + FONT; g.textAlign = 'right'; g.fillText('1秒', w - 8, h - 4);
+  if (show && T.lfo.to !== 'none'){ g.textAlign = 'right'; g.fillStyle = GOLD; g.fillText('お手本：' + LFO_TO_LABEL[T.lfo.to], w - 8, 11); }
 }
 
 /* ---- 似ている度 ---- */
@@ -349,7 +351,7 @@ function refreshSim(){
   $('simPct').textContent = num ? pct(s.total) + '%' : '？'; $('simPct').classList.toggle('ok', show && ok);
   $('simFill').style.width = show ? pct(s.total) + '%' : '0%';
   for (const x of s.parts){
-    const col = !show ? '#3a443f' : x.v >= 0.95 ? '#9fd98a' : x.v >= 0.7 ? '#f0c062' : '#e58a74';
+    const col = !show ? '#4a3a3c' : x.v >= 0.95 ? '#9fd98a' : x.v >= 0.7 ? '#f0c062' : '#e58a74';
     const l = $('lamp_' + x.p); if (l) l.setAttribute('fill', col);
     const tl = $('tlamp_' + x.p); if (tl) tl.style.background = col;
   }

@@ -27,7 +27,7 @@ function frame(now){
 }
 function setupStage(){
   stage.mecha = makeBird('mecha', true);
-  placeBird(stage.mecha, seatAt(SEAT.mecha.x, SEAT.mecha.z), FACE_LEFT);
+  placeBird(stage.mecha, seatAt(SEAT.mecha.x, SEAT.mecha.z), MECHA_REST);
 }
 // ロゴは BGM の拍に合わせて、ほんの少しふくらむ
 let logoK = -1;

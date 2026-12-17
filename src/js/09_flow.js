@@ -36,7 +36,7 @@ function settle(cur, onArrive){
       const ob = birdObj(b), dest = seatAt(SEAT.forest.x, SEAT.forest.z);
       if (!ob.visible){ ob.visible = true; placeBird(ob, OFF_LEFT, FACE_RIGHT); flyTo(ob, dest, FACE_RIGHT, 1.5, onArrive); }
       else if (ob.pos.distanceTo(dest) > 0.01 || ob.flight){ flyTo(ob, dest, FACE_RIGHT, 1.0, onArrive); }
-      else { ob.yaw = FACE_RIGHT; if (onArrive) setTimeout(onArrive, 200); }
+      else { turnTo(ob, FACE_RIGHT); if (onArrive) setTimeout(onArrive, 200); }
     } else if (joined){
       const ob = birdObj(b), dest = flockSeat(b), face = dest.x > 0 ? -0.5 : 0.5;
       if (!ob.visible){ ob.visible = true; placeBird(ob, dest, face); }
@@ -53,12 +53,16 @@ function goTitle(){
   if (Play.on) stopPlay(); Sound.stopAll();
   show('title'); setBand(1); Music.scene('title');
   setView(flockView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12, sway:0.1}));
-  settle(null);
+  settle(null); faceMecha(false);
 }
 
 /* ---- 森（鳥をえらぶ） ---- */
 const SHORT = {twinkle:'フランス民謡', torisashi:'モーツァルト《魔笛》より',
   kaeru:'ドイツ民謡', kakkou:'ドイツ民謡', yorokobi:'ベートーヴェン 交響曲第9番より', unmei:'ベートーヴェン 交響曲第5番より', haru:'ヴィヴァルディ《四季》より', canon:'パッヘルベル', minuet:'ペツォールト'};
+// 一覧の鳥の印：鳥の形の影絵を、その鳥の色で（丸に頭文字はやめた。2026-12-17）
+const birdIcon = col=>`<svg viewBox="0 0 40 30" aria-hidden="true"><path d="M3 19.5L11.5 16.5C12 11.5 15.5 8 20.5 8C21.5 4.6 24.5 3 27.5 3.4C30.4 3.8 32 5.8 32.2 8L36 9.2L32 10.6C32.5 16.5 28.5 22 21.5 22.6C17 23 13.5 21.5 11.5 20Z" fill="${col}"/>`
+  + `<path d="M14.5 15C17.5 12.5 22 12.5 25.5 15" fill="none" stroke="#3f3134" stroke-width="1.3"/><circle cx="28.3" cy="7.3" r="1" fill="#3f3134"/>`
+  + `<path d="M19.5 22.4V26.6M23.5 22V26.6" stroke="${col}" stroke-width="1.2"/></svg>`;
 function renderForest(){
   const list = $('birdList'); list.innerHTML = '';
   BIRDS.forEach((b, i)=>{
@@ -66,8 +70,8 @@ function renderForest(){
     const st = joined ? '仲間<br>' + stars(best) : save.matched[b.id] ? '声○' : '';
     const btn = el('button', 'bird');
     btn.disabled = !open; btn.style.animationDelay = (0.06 + i*0.07) + 's'; if (open) btn.style.setProperty('--c', b.color);
-    btn.innerHTML = `<div class="dot" style="background:${open ? b.color : '#55605a'}">${open ? b.name[0] : '？'}</div>
-      <div class="txt"><div class="nm">${open ? b.name : '？？？'}</div><div class="sg">${open ? song.title + '　' + SHORT[b.song] : '前の鳥が群れに入ると、会える'}</div></div><div class="st">${st}</div>`;
+    btn.innerHTML = `<div class="ico">${birdIcon(open ? b.color : '#6f5e60')}</div>
+      <div class="txt"><div class="nm">${open ? b.en : '？？？'}</div><div class="sg">${open ? song.title + '　' + SHORT[b.song] : '前の鳥が群れに入ると、会える'}</div></div><div class="st">${st}</div>`;
     btn.addEventListener('click', ()=>{ Sound.sfx.tap(); goMeet(b); });
     list.appendChild(btn);
   });
@@ -83,7 +87,7 @@ function goForest(){
   if (Play.on) stopPlay(); if (typeof freeStop === 'function') freeStop(); Sound.stopAll();
   renderForest(); show('forest'); Music.scene('forest');
   fitToDock('forest', flockView({at:0.6, hw:1.3, hv:0.42, cx:0.05, cy:0.1, sway:0.06}));
-  settle(null);
+  settle(null); faceMecha(false);
 }
 
 /* ---- 出会い ---- */
@@ -91,11 +95,12 @@ let meetGen = 0;
 function goMeet(b){
   Sound.init(); Sound.stopAll();
   const song = SONGS[b.song], my = ++meetGen;
-  $('meetName').textContent = b.name; $('meetSong').textContent = song.title + '　／　' + SHORT[b.song];
+  $('meetName').textContent = b.en; $('meetSong').textContent = song.title + '　／　' + SHORT[b.song];
   $('meetText').textContent = b.meet;
   show('meet'); setBand(0.7); Music.scene('meet');
   setView({band:0.7, at:0.58, hw:0.85, hv:0.34, cx:0, cy:0.16, sway:0.04});
   $('btnMeetGo').disabled = true; $('btnMeetListen').disabled = true;
+  faceMecha(true);
   settle(b, ()=>{ if (my !== meetGen || screen !== 'meet') return; setTimeout(()=>{ if (my !== meetGen || screen !== 'meet') return; listenMeet(); }, 350); });
 }
 function listenMeet(){
@@ -112,13 +117,13 @@ function goShop(bird){
   Shop.bird = b; Shop.voice = myVoice(b); Shop.heard = !!save.heard[b.id];
   if (!b.parts.includes(Shop.sel)) Shop.sel = b.parts[0];
   if (Shop.lastBird !== b.id) { Shop.sel = b.parts[b.parts.length - 1]; Shop.lastBird = b.id; }
-  $('shopWho').textContent = b.free ? '好きな声を作る' : b.name + 'の声を写す';
+  $('shopWho').textContent = b.free ? '好きな声を作る' : b.en + ' の声を写す';
   $('shop').classList.toggle('free', !!b.free); $('shop').classList.toggle('blind', !!b.blind); $('btnToPlay').textContent = b.free ? 'この声で弾く' : '鳴き交わしへ';
   if (b.free) renderShelf();
   const band = innerHeight < 760 ? 0.21 : 0.27;   // 背の低い画面では、工房の台を広く取る
   show('shop'); setBand(band); Music.scene('shop');
   setView({band, at:0.62, hw:0.9, hv:0.3, cx:0, cy:0.14, sway:0.025});
-  settle(b.free ? null : b);
+  settle(b.free ? null : b); faceMecha(!b.free);
   requestAnimationFrame(()=>{ buildCut(); buildTabs(); selectPart(Shop.sel, true); refreshSim(); coachShop(); });
 }
 function hearTarget(){ Shop.heard = true; save.heard[Shop.bird.id] = true; persist(); refreshPane(); refreshSim(); playCall('bird', Shop.bird.voice, Shop.bird); }
@@ -128,9 +133,11 @@ function hearMine(){ playCall('mecha', Shop.voice, Shop.bird); }
 function goPlay(){
   const b = stage.cur; if (!b) return goForest();
   hearGen++;
-  $('playName').textContent = b.name + 'と鳴き交わす'; $('playSong').textContent = SONGS[b.song].title;
+  $('playName').textContent = b.en + ' と鳴き交わす'; $('playSong').textContent = SONGS[b.song].title;
   show('play'); setBand(0.33); Music.scene('play');
   setView({band:0.33, at:0.6, hw:0.9, hv:0.32, cx:0, cy:0.14, sway:0.008});
+  // 鳴き交わしの間は、二羽とも少し客席（カメラ）のほうへ開く。斜めから映すカメラで、顔が前から見える
+  turnTo(stage.forest, FACE_RIGHT - PLAY_OPEN); turnTo(stage.mecha, FACE_LEFT + PLAY_OPEN);
   requestAnimationFrame(()=>startPlay(b));
   if (!save.best[b.id]) setTimeout(()=>{ if (screen === 'play') { if (b === BIRDS[0]) toast('棒が線に来たら押し、棒の終わりで離す', 3200); }; }, 400);
 }
@@ -156,7 +163,8 @@ function countUp(e, to, ms, fmt){
   e.textContent = fmt(0); requestAnimationFrame(step);
 }
 function goResult(b, sc, pass, first, ex){
-  $('resTitle').textContent = b.name + 'との鳴き交わし';
+  $('resTitle').textContent = b.en + ' との鳴き交わし';
+  faceMecha(false);
   countUp($('resPct'), pct(sc.rate), 900, v=>v + '%');
   countUp($('resScore'), ex.score, 1200, v=>v.toLocaleString('ja-JP'));
   $('resStars').innerHTML = [...stars(sc.rate)].map((c, i)=>`<i class="${c === '★' ? 'on' : ''}" style="animation-delay:${(0.55 + i*0.16).toFixed(2)}s">${c}</i>`).join('');

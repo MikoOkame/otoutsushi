@@ -4,6 +4,7 @@
 //   {{embed:パス}} を素材の base64 に置き換える（素材は otoutsushi/assets/ になければ shared/ から読む）。
 //   {{midi:パス}} は MIDI ファイル（claude-sandbox からのパス）を読んで、曲のデータ（JSON）にする。BGM「検収」に使う。
 //   出力は ../prototypes/otoutsushi.html（単体で動く。通信なし）。
+//   明朝体は assets/fonts/ の woff2（tools/font.py で、使う字だけに絞って作る）。画面の字が増えて足りなくなったら、build が止まる。
 // 直すのは src/ の中だけ。prototypes/otoutsushi.html は手で編集しない。
 // src/js/00_tools.js で関数 OtoUtsushi が開き、99_boot.js の最後の } で閉じる。ファイルは全部その中身。
 import fs from 'node:fs';
@@ -15,6 +16,15 @@ let html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
 const jsDir = path.join(src, 'js');
 const js = fs.readdirSync(jsDir).filter(f=>f.endsWith('.js')).sort()
   .map(f=>`/* ======== ${f} ======== */\n` + fs.readFileSync(path.join(jsDir, f), 'utf8')).join('\n');
+// 明朝体（assets/fonts/ の woff2）は、画面で使う字だけに絞ってある。字が増えていたら止める（tools/font.py と同じ取り出し方）
+{
+  const files = [path.join(src, 'index.html'), ...fs.readdirSync(jsDir).filter(f=>f.endsWith('.js')).sort().map(f=>path.join(jsDir, f))];
+  let t = files.map(f=>fs.readFileSync(f, 'utf8')).join('');
+  t = t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/gm, '$1');
+  const have = new Set(fs.readFileSync(path.join(root, 'assets', 'fonts', 'chars.txt'), 'utf8'));
+  const miss = [...new Set(t)].filter(c=>c.codePointAt(0) > 0x7e && !have.has(c));
+  if (miss.length) throw new Error('明朝体に入っていない字がある：' + miss.join('') + '\n  python3 otoutsushi/tools/font.py を走らせてから、もう一度 build する');
+}
 if(!html.includes('<!--@js-->')) throw new Error('src/index.html に <!--@js--> が無い');
 html = html.replace('<!--@js-->', ()=>js);
 const vendorPath = p=>{ const a = path.join(root, 'vendor', p); return fs.existsSync(a) ? a : path.join(root, '..', 'hane-yasume', 'vendor', p); };
