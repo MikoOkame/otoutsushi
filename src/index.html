@@ -84,15 +84,12 @@ button:disabled{cursor:default}
 .chip:disabled{opacity:.4}
 
 /* タイトル */
-#title .logo{position:absolute;right:calc(24px + var(--sr));top:calc(30px + var(--st));display:flex;flex-direction:row-reverse;align-items:flex-start;gap:12px;
+/* 題字は画面の真ん中（2026-12-18、N の指示。あとで N の手書きロゴに差し替える）。説明文（#lead）は消した */
+#title .logo{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;flex-direction:row-reverse;align-items:flex-start;gap:12px;
   text-shadow:0 2px 18px rgba(40,24,30,.5);pointer-events:none}
 #logoMain{display:flex;flex-direction:column;align-items:center;font:800 clamp(50px,14vw,78px)/1.1 var(--mincho);color:#fffaf0}
 #logoMain span{display:block}
 #logoSub{display:flex;flex-direction:column;align-items:center;gap:.42em;font:600 11px/1 var(--mincho);color:#fff3cf;padding-top:10px;letter-spacing:.05em}
-#lead{position:absolute;left:calc(24px + var(--sl));top:calc(40px + var(--st));display:flex;flex-direction:row-reverse;gap:14px;font:500 14px/1.38 var(--mincho);
-  color:#fdf8ea;text-shadow:0 1px 10px rgba(40,24,30,.75);margin:0;pointer-events:none}
-#lead div{display:flex;flex-direction:column;align-items:center}
-#lead span{display:block}
 #tbtns{position:absolute;left:0;right:0;bottom:calc(56px + var(--sb));display:flex;flex-direction:column;align-items:center;gap:10px}
 #credit{position:absolute;left:0;right:0;bottom:calc(12px + var(--sb));text-align:center;font:500 10px/1.5 var(--mincho);color:rgba(40,28,32,.78);letter-spacing:.04em;padding:0 12px;pointer-events:none}
 
@@ -240,9 +237,6 @@ details.log summary::-webkit-details-marker{display:none}
 #title.on #logoMain span:nth-child(3){animation-delay:.28s}
 @keyframes logoIn{from{opacity:0;transform:translateY(-22px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 #title.on #logoSub span{animation:fadeUp .5s ease-out both;animation-delay:calc(.55s + var(--i)*.045s)}
-#title.on #lead > div{animation:fadeUp 1s ease-out both}
-#title.on #lead > div:nth-child(1){animation-delay:.9s}
-#title.on #lead > div:nth-child(2){animation-delay:1.15s}
 #title.on #tbtns > *{animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) both}
 #title.on #tbtns > :nth-child(1){animation-delay:1.1s}
 #title.on #tbtns > :nth-child(2){animation-delay:1.22s}
@@ -337,7 +331,7 @@ details.log summary::-webkit-details-marker{display:none}
   #cut{max-height:128px} .pane{padding:8px 8px 10px} #shopHint{margin:6px 0 8px} .shapes{margin-top:7px} .simrow{margin-bottom:5px}
 }
 @media (orientation:landscape) and (max-height:560px){
-  #title .logo{top:calc(12px + var(--st))} #logoMain{font-size:42px} #tbtns{bottom:calc(30px + var(--sb));flex-direction:row;justify-content:center} #lead{display:none}
+  #title .logo{top:40%} #logoMain{font-size:42px} #tbtns{bottom:calc(30px + var(--sb));flex-direction:row;justify-content:center}
 }
 </style>
 </head>
@@ -346,7 +340,6 @@ details.log summary::-webkit-details-marker{display:none}
   <canvas id="gl"></canvas>
 
   <div id="title" class="screen">
-    <div id="lead" class="passive"></div>
     <div class="logo passive"><div id="logoMain"><span>音</span><span>写</span><span>し</span></div><div id="logoSub"></div></div>
     <div id="tbtns">
       <button class="pill main" id="btnStart">はじめる</button>
