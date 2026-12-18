@@ -140,7 +140,7 @@ function accEvents(song, st){
 }
 
 /* ---- 判定 ---- */
-const PRESS_WIN = {perfect:0.06, good:0.11, ok:0.18, catch:0.27};   // 2026-12-12、N の注文で約1.3倍に緩めた（元 45・90・150・250ms）
+const PRESS_WIN = {perfect:0.07, good:0.13, ok:0.21, catch:0.3};   // 2026-12-18、N の注文でさらに約1.15倍に緩めた（12-12 は 60・110・180・270ms、その前は 45・90・150・250ms）
 const LATE_HOLD = 0.3;        // 離す時刻をこれだけ過ぎても押していたら、遅すぎとして止める
 const PTS = {perfect:1, good:0.7, ok:0.4, miss:0};
 function relWin(dur){ return {perfect:Math.max(0.08, dur*0.09), good:Math.max(0.16, dur*0.18)}; }   // 元 60ms・7%／120ms・14%
