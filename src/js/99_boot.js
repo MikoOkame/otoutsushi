@@ -1,10 +1,6 @@
 /* =====================================================================
    99. 起動と毎こまの処理
    ===================================================================== */
-function tate(el, lines){
-  el.innerHTML = lines.map(l=>'<div>' + [...l].map(ch=>'<span' + (/[、。]/.test(ch) ? ' style="transform:translate(.55em,-.5em)"' : '') + '>' + ch + '</span>').join('') + '</div>').join('');
-}
-tate($('lead'), ['森の鳥の声を写し、', 'おなじ節で鳴き交わす。']);
 $('logoSub').innerHTML = [...'OTOUTSUSHI'].map((c, i)=>'<span style="--i:' + i + '">' + c + '</span>').join('');
 // iPhone：音は pointerdown では始められない（pointerup・touchend・click・keydown なら始められる）
 ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev=>addEventListener(ev, ()=>{ if (Sound.init()) Music.wake(); }, {capture:true, passive:true}));
