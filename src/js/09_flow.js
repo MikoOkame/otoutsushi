@@ -219,9 +219,6 @@ function bindUI(){
   }, {passive:true});
   const on = (id, fn)=>$(id).addEventListener('click', e=>{ Sound.init(); fn(e); });
   on('btnStart', ()=>{ Sound.sfx.tap(); goForest(); });
-  on('btnHow', ()=>{ Sound.sfx.tap(); $('sheetHow').classList.add('on'); });
-  on('btnCloseHow', ()=>$('sheetHow').classList.remove('on'));
-  $('sheetHow').addEventListener('click', e=>{ if (e.target === $('sheetHow')) $('sheetHow').classList.remove('on'); });
   on('btnForestTitle', ()=>{ Sound.sfx.tap(); goTitle(); });
   on('btnBgm', ()=>{ Music.setOn(!save.bgm); renderForest(); Sound.sfx.tap(); });
   on('btnTick', ()=>{ save.tick = !save.tick; persist(); renderForest(); Sound.sfx.tap(); });
