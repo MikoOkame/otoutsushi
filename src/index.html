@@ -84,8 +84,8 @@ button:disabled{cursor:default}
 .chip:disabled{opacity:.4}
 
 /* タイトル */
-/* 題字は画面の真ん中（2026-12-18、N の指示。あとで N の手書きロゴに差し替える）。説明文（#lead）は消した */
-#title .logo{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;flex-direction:row-reverse;align-items:flex-start;gap:12px;
+/* 題字は空の真ん中（2026-12-18、N の指示。画面の上から木立までの間。あとで N の手書きロゴに差し替える）。説明文（#lead）は消した */
+#title .logo{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);display:flex;flex-direction:row-reverse;align-items:flex-start;gap:12px;
   text-shadow:0 2px 18px rgba(40,24,30,.5);pointer-events:none}
 #logoMain{display:flex;flex-direction:column;align-items:center;font:800 clamp(50px,14vw,78px)/1.1 var(--mincho);color:#fffaf0}
 #logoMain span{display:block}
@@ -331,7 +331,7 @@ details.log summary::-webkit-details-marker{display:none}
   #cut{max-height:128px} .pane{padding:8px 8px 10px} #shopHint{margin:6px 0 8px} .shapes{margin-top:7px} .simrow{margin-bottom:5px}
 }
 @media (orientation:landscape) and (max-height:560px){
-  #title .logo{top:40%} #logoMain{font-size:42px} #tbtns{bottom:calc(30px + var(--sb));flex-direction:row;justify-content:center}
+  #title .logo{top:28%} #logoMain{font-size:42px} #tbtns{bottom:calc(30px + var(--sb));flex-direction:row;justify-content:center}
 }
 </style>
 </head>
