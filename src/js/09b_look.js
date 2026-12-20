@@ -16,7 +16,7 @@ const LOOK_NOTE = {
   free:['自己診断。異常ナシ。\n……異常ナシ。', '声ハ作リモノ。歌ハ写シタモノ。\nソレデモ、群レニイル。', '群レ、{n}羽。\n記録ヲ続ケル。'],
 };
 const LOOK_FIRST = {};   // 鳥ごとに、次に出す所見（一度目は先頭。そのあとはほかの所見から選ぶ）
-const Look = {b:null, typeT:0};
+const Look = {b:null, typeT:0, from:'title'};
 
 // 触れた所に一番近い鳥（メカバードと、群れの鳥）。鳥の胸のあたりを画面に写して、鳥の大きさに応じた半径で拾う
 const LOOK_MID = 0.17, LOOK_TOP = 0.34;
@@ -83,6 +83,7 @@ function lookChirp(b, ob){
 function goLook(b){
   const ob = lookObj(b); if (!ob) return;
   const again = screen === 'look' && Look.b === b;
+  if (screen !== 'look') Look.from = screen === 'forest' ? 'forest' : 'title';
   Look.b = b;
   $('lookName').textContent = b.free ? 'MECHA BIRD' : b.en;
   $('lookSong').textContent = b.free ? '本機' : SONGS[b.song].title;
@@ -96,13 +97,13 @@ function goLook(b){
   if (!again || !ob.songs.length) lookChirp(b, ob);
 }
 function bindLook(){
-  // 枝の鳥に触れる：タイトルとのぞき中だけ。鳥のいない所に触れたら、タイトルにもどる
+  // 枝の鳥に触れる：タイトル・森・のぞき中。鳥のいない所に触れたら、来た画面（タイトルか森）にもどる
   $('gl').addEventListener('pointerup', e=>{
-    if (screen !== 'title' && screen !== 'look') return;
+    if (screen !== 'title' && screen !== 'forest' && screen !== 'look') return;
     const b = pickBird(e.clientX, e.clientY);
     if (b){ Sound.sfx.tap(); goLook(b); }
     else if (screen === 'look'){ Sound.sfx.tap(); leaveLook(); }
   });
   $('btnLookBack').addEventListener('click', ()=>{ Sound.sfx.tap(); leaveLook(); });
 }
-function leaveLook(){ clearInterval(Look.typeT); Look.b = null; goTitle(); }
+function leaveLook(){ clearInterval(Look.typeT); Look.b = null; if (Look.from === 'forest') goForest(); else goTitle(); }
