@@ -174,19 +174,20 @@ const motes = (()=>{
 
 /* ---- カメラ：画面の上の帯（band）に、世界の範囲（中心 cx,cy、半幅 hw、半高 hv）を収める ---- */
 // sway：カメラがゆっくり漂う大きさ（タイトルは大きく、鳴き交わしの間はほとんど動かさない）
+// cap：1 単位の大きさの上限（画面の短い辺に対する割合）。ふだんは 0.6
 // yaw：カメラを、見る先のまわりに回す角度（0＝真正面、＋で右から）。鳴き交わしで、歌っている鳥を前から映すのに使う。指定がなければ 0 に戻す
-const view = {cx:0, cy:0.2, hw:1.35, hv:0.55, band:1, at:0.5, D:7, sway:0.04, yaw:0};
+const view = {cx:0, cy:0.2, hw:1.35, hv:0.55, band:1, at:0.5, D:7, sway:0.04, yaw:0, cap:0.6};
 const viewGoal = {...view};
-function setView(v, instant){ Object.assign(viewGoal, {yaw:0}, v); if (instant) Object.assign(view, viewGoal); }
+function setView(v, instant){ Object.assign(viewGoal, {yaw:0, cap:0.6}, v); if (instant) Object.assign(view, viewGoal); }
 let VW = 1, VH = 1;
 let viewT = 0;
 function applyView(dt, t){
-  for (const k of ['cx', 'cy', 'hw', 'hv', 'band', 'at']) view[k] = dt == null ? viewGoal[k] : damp(view[k], viewGoal[k], 4, dt);
+  for (const k of ['cx', 'cy', 'hw', 'hv', 'band', 'at', 'cap']) view[k] = dt == null ? viewGoal[k] : damp(view[k], viewGoal[k], 4, dt);
   view.sway = dt == null ? viewGoal.sway : damp(view.sway, viewGoal.sway, 1.2, dt);
   view.yaw = dt == null ? viewGoal.yaw : damp(view.yaw, viewGoal.yaw, 2.6, dt);
   if (t != null) viewT = t;
   const W = VW, H = VH, Hb = H*view.band;
-  const s = Math.min(W/(2*view.hw), Hb/(2*view.hv), 0.6*Math.min(W, H));   // 1 単位あたりの画素（大きい画面で鳥が大きくなりすぎないように）
+  const s = Math.min(W/(2*view.hw), Hb/(2*view.hv), view.cap*Math.min(W, H));   // 1 単位あたりの画素（大きい画面で鳥が大きくなりすぎないように。鳥をのぞくときは cap を上げて寄る）
   const c = clamp(Hb*view.at/H, 0.05, 0.95);               // 帯の中で、中心を置く高さ（画面の上からの割合）
   const k = 2*Math.max(c, 1 - c), fullH = k*H, offY = fullH/2 - c*H;
   const halfTanFull = (H/2)/(s*view.D)*k;

@@ -3,7 +3,7 @@
    ===================================================================== */
 const stage = {mecha:null, birds:{}, forest:null, cur:null};
 let screen = '';
-const SCREENS = ['title', 'forest', 'meet', 'shop', 'play', 'result', 'free'];
+const SCREENS = ['title', 'look', 'forest', 'meet', 'shop', 'play', 'result', 'free'];
 function show(id){
   for (const s of SCREENS) $(s).classList.toggle('on', s === id);
   if (screen !== id) { $('toast').classList.remove('on'); clearTimeout(toastT); }
