@@ -31,11 +31,11 @@ function pulseLogo(){
   const b = Music.beat(), k = b < 0 ? 0 : Math.exp(-(b - Math.floor(b))*5)*(Math.floor(b)%4 === 0 ? 1 : 0.55);
   if (Math.abs(k - logoK) > 0.004) { logoK = k; $('logoMain').style.setProperty('--pulse', (1 + 0.022*k).toFixed(4)); }
 }
-window.__ou = {makeReply, BIRDS, SONGS, TEX, makeBird, placeBird, Free, FREE_BIRD, goFree, goFreeShop, freeStart, freeStop, freeDown, freeUp, freeArm, freeTick, freeTrack, freeUse, freeSongs, seatAt, backSeatAt, SEAT, FLOCK_SEATS, FACE_RIGHT, save, Play, Shop, Sound, Music, stage, buildStage, similarity, parsePhrase, groupNotes, goTitle, goForest, goMeet, goShop, goPlay, finishPlay,
+window.__ou = {goLook, pickBird, Look, makeReply, BIRDS, SONGS, TEX, makeBird, placeBird, Free, FREE_BIRD, goFree, goFreeShop, freeStart, freeStop, freeDown, freeUp, freeArm, freeTick, freeTrack, freeUse, freeSongs, seatAt, backSeatAt, SEAT, FLOCK_SEATS, FACE_RIGHT, save, Play, Shop, Sound, Music, stage, buildStage, similarity, parsePhrase, groupNotes, goTitle, goForest, goMeet, goShop, goPlay, finishPlay,
   press, release, setView, view, camera, scoreNow, react, singAt, passer, get screen(){ return screen; }};
 loadAssets().then(()=>{
-  measureBird(); setupStage(); resize(); bindUI(); bindPlayInput();
-  addEventListener('resize', ()=>{ resize(); if (screen === 'play') layoutLane(); if (screen === 'shop') refreshPane(); if (screen === 'forest') fitToDock('forest', {}); if (screen === 'result') fitToDock('result', {}); });
+  measureBird(); setupStage(); resize(); bindUI(); bindLook(); bindPlayInput();
+  addEventListener('resize', ()=>{ resize(); if (screen === 'play') layoutLane(); if (screen === 'shop') refreshPane(); if (screen === 'forest') fitToDock('forest', {}); if (screen === 'result') fitToDock('result', {}); if (screen === 'look' && Look.b) fitToDock('look', lookView(lookObj(Look.b))); });
   $('loading').style.opacity = 0; setTimeout(()=>$('loading').remove(), 600);
   goTitle(); setView({}, true); applyView();
   requestAnimationFrame(frame);
