@@ -79,6 +79,8 @@ const Sound = (()=>{
     t0 = Math.max(t0, ctx.currentTime);
     const V = voice, a = Math.max(V.a, 0.002), d = Math.max(V.d, 0.005);
     const o = ctx.createOscillator(); o.type = V.wave; o.frequency.setValueAtTime(mtof(midi), t0);
+    // しゃくり：音の頭で、sc[0] セントずれた所から sc[1] 秒で本来の高さへ寄せる（森の鳥だけ。torinokoe の「声の線」から。2026-12-20）
+    if (V.sc && V.sc[0] && V.sc[1] > 0){ o.frequency.setValueAtTime(mtof(midi)*Math.pow(2, V.sc[0]/1200), t0); o.frequency.exponentialRampToValueAtTime(mtof(midi), t0 + V.sc[1]); }
     const env = ctx.createGain(); const peak = peakOf(V, vel);
     env.gain.setValueAtTime(0, t0); env.gain.linearRampToValueAtTime(peak, t0 + a); env.gain.linearRampToValueAtTime(peak*V.s, t0 + a + d);
     const trem = ctx.createGain(); trem.gain.value = 1;
