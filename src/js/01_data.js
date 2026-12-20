@@ -4,6 +4,7 @@
    ===================================================================== */
 
 // 声の設定：wave＝OSCILLATOR（喉）の形、a/d/s/r＝ENVELOPE（カム。立ち上がり秒・下がり秒・保ちの大きさ 0〜1・余韻秒）、
+//           sc＝しゃくり [セント, 秒]（音の頭で、そのセントずれた所から本来の高さへ寄る。負は下から。森の鳥の味付けで、工房の部品と似ている度には入らない。値は Claude の案、2026-12-20）
 //           lfo＝LFO（揺らぎモーター。to：'none' OFF／'pitch' 音の高さ／'amp' 音量／'beak' FILTER（くちばし、メカバードだけ）、rate：Hz、depth：0〜1）
 const MECHA_VOICE = {wave:'sawtooth', a:0.005, d:0.3, s:0.6, r:0.1, lfo:{to:'none', rate:5, depth:0.5}};
 // 揺れの深さ 1 のときの大きさ：PITCH は 100 セント、AMP は音量の 60%
@@ -17,19 +18,19 @@ const LFO_FILTER_HZ = 1600, LFO_FILTER_Q = 6, LFO_FILTER_CENTS = 2400;   // FILT
 // en：札・見出し・一覧に出す名前（ヘボン式の大文字。メカバードが認識している世界の表示、2026-12-17 N の案）。語りの文（meet・joined）は仮名のまま。
 const BIRDS = [
   {id:'hoshi', name:'ほし', en:'HOSHI', tex:'10_hoshi', color:'#f0c95a', song:'twinkle', parts:['osc'],
-   voice:{wave:'sine', a:0.02, d:0.25, s:0.7, r:0.25, lfo:{to:'none', rate:5, depth:0.5}},
+   voice:{wave:'sine', a:0.02, d:0.25, s:0.7, r:0.25, sc:[-100, 0.04], lfo:{to:'none', rate:5, depth:0.5}},
    meet:'夜明け前の枝で、ほしが歌っている。\nまるい、やわらかい声だ。',
    joined:'ほしが、となりの枝に来てくれた。'},
   {id:'minato', name:'みなと', en:'MINATO', tex:'05_minato', color:'#7ccbbd', song:'kaeru', parts:['osc'],
-   voice:{wave:'square', a:0.01, d:0.1, s:0.55, r:0.1, lfo:{to:'amp', rate:12, depth:0.6}},
+   voice:{wave:'square', a:0.01, d:0.1, s:0.55, r:0.1, sc:[-200, 0.03], lfo:{to:'amp', rate:12, depth:0.6}},
    meet:'水べの葦に、みなとがとまっている。\n同じ節を、何度もくり返して鳴く。',
    joined:'みなとが、群れに加わった。'},
   {id:'sumire', name:'すみれ', en:'SUMIRE', tex:'04_sumire', color:'#b49ad6', song:'kakkou', parts:['osc', 'cam'],
-   voice:{wave:'triangle', a:0.01, d:0.18, s:0.35, r:0.2, lfo:{to:'none', rate:5, depth:0.5}},
+   voice:{wave:'triangle', a:0.01, d:0.18, s:0.35, r:0.2, sc:[-300, 0.025], lfo:{to:'none', rate:5, depth:0.5}},
    meet:'森の奥から、すみれの声がする。\n短く切って、間をあけて鳴く。',
    joined:'すみれが、群れに加わった。'},
   {id:'kinako', name:'きなこ', en:'KINAKO', tex:'07_kinako', color:'#d8b777', song:'yorokobi', parts:['osc', 'cam'],
-   voice:{wave:'sine', a:0.08, d:0.3, s:0.8, r:0.35, lfo:{to:'pitch', rate:5, depth:0.25}},
+   voice:{wave:'sine', a:0.08, d:0.3, s:0.8, r:0.35, sc:[-150, 0.08], lfo:{to:'pitch', rate:5, depth:0.25}},
    meet:'日だまりの枝で、きなこが胸をふくらませている。\n声がゆっくり開いていく。',
    joined:'きなこが、群れに加わった。'},
   {id:'ame', name:'あめ', en:'AME', tex:'09_ame', color:'#a7a6c8', song:'unmei', parts:['osc', 'cam'],
@@ -37,21 +38,21 @@ const BIRDS = [
    meet:'雨雲の下で、あめが同じ音を三つ打ちつける。\n四つめを、長くのばす。',
    joined:'あめが、群れに加わった。'},
   {id:'kurumi', name:'くるみ', en:'KURUMI', tex:'08_kurumi', color:'#7fcfa4', song:'torisashi', parts:['osc', 'cam', 'motor'],
-   voice:{wave:'square', a:0.03, d:0.2, s:0.65, r:0.15, lfo:{to:'pitch', rate:6, depth:0.35}},
+   voice:{wave:'square', a:0.03, d:0.2, s:0.65, r:0.15, sc:[-250, 0.035], lfo:{to:'pitch', rate:6, depth:0.35}},
    meet:'くるみは、鳥刺しの歌を覚えている。\n声がかすかに震えている。',
    joined:'くるみが、群れに加わった。'},
   {id:'momo', name:'もも', en:'MOMO', tex:'03_momo', color:'#efa9b6', song:'haru', parts:['osc', 'cam', 'motor'],
-   voice:{wave:'sawtooth', a:0.03, d:0.2, s:0.7, r:0.12, lfo:{to:'pitch', rate:7, depth:0.2}},
+   voice:{wave:'sawtooth', a:0.03, d:0.2, s:0.7, r:0.12, sc:[-400, 0.02], lfo:{to:'pitch', rate:7, depth:0.2}},
    meet:'花の咲いた枝で、ももがさえずっている。\n細かい音が、ころころ転がる。',
    joined:'ももが、群れに加わった。'},
   {id:'tsuki', name:'つき', en:'TSUKI', tex:'11_tsuki', color:'#a6d3e6', song:'canon', parts:['osc', 'cam', 'motor'],
-   voice:{wave:'triangle', a:0.04, d:0.5, s:0.6, r:0.4, lfo:{to:'amp', rate:4, depth:0.3}},
+   voice:{wave:'triangle', a:0.04, d:0.5, s:0.6, r:0.4, sc:[-100, 0.06], lfo:{to:'amp', rate:4, depth:0.3}},
    meet:'月の出た枝で、つきが歌っている。\n前の鳥の歌を、少しおくれて追いかける。',
    joined:'つきが、群れに加わった。'},
   // ボス（blind）：工房ではお手本の絵（点線・部品の点・似ている度）を出さず、鳴き交わしでは音符を出さない（2026-12-12、N の注文）。
   // 声・語りは Claude の案。語りは N が決める。
   {id:'sora', name:'そら', en:'SORA', tex:'06_sora', color:'#8fb3e0', song:'minuet', parts:['osc', 'cam', 'motor'], blind:true,
-   voice:{wave:'sine', a:0.012, d:0.15, s:0.45, r:0.18, lfo:{to:'amp', rate:9, depth:0.45}},
+   voice:{wave:'sine', a:0.012, d:0.15, s:0.45, r:0.18, sc:[200, 0.04], lfo:{to:'amp', rate:9, depth:0.45}},
    meet:'いちばん高い枝に、そらがいる。\n一度歌ったら、同じ節はもう歌わない。',
    joined:'そらが降りてきて、群れがそろった。'},
 ];
