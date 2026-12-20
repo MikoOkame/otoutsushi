@@ -37,7 +37,8 @@ loadAssets().then(()=>{
   measureBird(); setupStage(); resize(); bindUI(); bindLook(); bindPlayInput();
   addEventListener('resize', ()=>{ resize(); if (screen === 'play') layoutLane(); if (screen === 'shop') refreshPane(); if (screen === 'forest') fitToDock('forest', {}); if (screen === 'result') fitToDock('result', {}); if (screen === 'look' && Look.b) fitToDock('look', lookView(lookObj(Look.b))); });
   $('loading').style.opacity = 0; setTimeout(()=>$('loading').remove(), 600);
-  goTitle(); setView({}, true); applyView();
+  if (window.OU_TUNE){ tuneInit(); bindTune(); goTune(); } else goTitle();
+  setView({}, true); applyView();
   requestAnimationFrame(frame);
   setTimeout(()=>$('fade').classList.add('clear'), 80);
 }).catch(err=>{ console.error(err); $('loading').innerHTML = '読み込みに失敗しました。<br>' + (err && err.message || err); });

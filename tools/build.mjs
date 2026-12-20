@@ -36,6 +36,11 @@ if(/\{\{(vendor|embed|midi):/.test(html)) throw new Error('置き換え残りが
 const out = path.join(root, 'dist', 'otoutsushi.html'); fs.mkdirSync(path.dirname(out), {recursive:true});
 fs.writeFileSync(out, html);
 console.log('dist/otoutsushi.html を作った（' + (html.length/1024).toFixed(0) + ' KB）');
+// 声の調整台：同じ中身に、調整台で開く印を足しただけの写し（N が鳥の声の数を直して Claude に渡すため）
+const tune = html.replace('<script>OtoUtsushi();</script>', ()=>'<script>window.OU_TUNE = true; document.title = "音写し 声の調整";</script><script>OtoUtsushi();</script>');
+if (tune === html) throw new Error('調整台の印を入れられない');
+fs.writeFileSync(path.join(root, 'dist', 'voice_tune.html'), tune);
+console.log('dist/voice_tune.html を作った');
 
 /* ---- MIDI → 曲のデータ ----
    形式1の MIDI を読み、トラックごとに [拍, 長さ, ノート番号, ベロシティ] の並びにする（拍は4分音符＝1）。
