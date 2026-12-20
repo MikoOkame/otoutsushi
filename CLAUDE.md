@@ -15,6 +15,7 @@
 - `src/` を直して `node tools/build.mjs`。`dist/otoutsushi.html` は手で直さない。
 - 画面の文に新しい字を足してビルドが止まったら、`python3 tools/font.py`（明朝体を絞り直す）。
 - アーティファクト https://claude.ai/artifact/J5sHkuJT6bujJMYhgBNjtH は `dist/otoutsushi.html` から公開し直す。
+- 声の調整台 https://claude.ai/artifact/V6f9SFWo55s2ArCETHwxGe は `dist/voice_tune.html` から公開し直す（build が一緒に作る）。N が「写す」で貼ってきた行は、`src/js/01_data.js` の各鳥の `voice` に入れる。
 - 作業が終わったら、作った HTML をファイルを送る道具でチャットに出して N に渡す。
 
 ## 最初に読む：画面の文
