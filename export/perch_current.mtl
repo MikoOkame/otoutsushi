@@ -1,0 +1,14 @@
+newmtl bark
+Kd 1.0000 1.0000 1.0000
+
+newmtl leaf_9cbc6d
+Kd 0.3325 0.5029 0.1529
+
+newmtl leaf_87ae62
+Kd 0.2423 0.4233 0.1221
+
+newmtl leaf_6f9a55
+Kd 0.1590 0.3231 0.0908
+
+newmtl leaf_5b8a4c
+Kd 0.1046 0.2542 0.0723
