@@ -20,12 +20,13 @@ function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.
 /* ---- 鳥の配置 ---- */
 function birdObj(b){ if (!stage.birds[b.id]) { const o = makeBird(b.tex, false); o.visible = false; stage.birds[b.id] = o; } return stage.birds[b.id]; }
 const flockSeatOf = b=>FLOCK_SEATS[Math.max(0, BIRDS.filter(x=>save.joined[x.id]).indexOf(b))%FLOCK_SEATS.length];
-function flockSeat(b){ const s = flockSeatOf(b); return s.back ? backSeatAt(s.x) : seatAt(s.x, s.z); }
+function flockSeat(b){ return flockSeatOf(b).p.clone(); }
 // 森とタイトルの絵：群れが増えたら、座っている鳥が全部入るように広げる（うしろの枝に座ったら、上にも広げる）
-function flockView(v){
-  let mx = 0, back = false;
-  for (const b of BIRDS) if (save.joined[b.id]){ const s = flockSeatOf(b); mx = Math.max(mx, Math.abs(s.x)); back = back || !!s.back; }
-  return {...v, hw:Math.max(v.hw, mx + 0.25), ...(back ? {cy:v.cy + 0.16, hv:v.hv + 0.16} : {})};
+function flockView(v, room){   // room：鳥の上に空ける高さ（横長のタイトルで、ロゴの場所を空ける）
+  let mx = 0, top = -1e9;
+  for (const b of BIRDS) if (save.joined[b.id]){ const s = flockSeatOf(b); mx = Math.max(mx, Math.abs(s.x)); top = Math.max(top, s.p.y + 0.42 - (s.back ? 0.18 : 0)); }   // うしろの鳥は遠いぶん低く写るので、少し引く
+  const bot = v.cy - v.hv, t = Math.max(v.cy + v.hv, top + (room || 0));
+  return {...v, hw:Math.max(v.hw, mx + 0.3), cy:(bot + t)/2, hv:(t - bot)/2};
 }
 const OFF_LEFT = new V3(-3.6, 1.1, -0.6);
 function settle(cur, onArrive){
@@ -33,7 +34,7 @@ function settle(cur, onArrive){
   for (const b of BIRDS){
     const joined = !!save.joined[b.id], o = stage.birds[b.id];
     if (b === cur){
-      const ob = birdObj(b), dest = seatAt(SEAT.forest.x, SEAT.forest.z);
+      const ob = birdObj(b), dest = SEAT.forest.clone();
       if (!ob.visible){ ob.visible = true; placeBird(ob, OFF_LEFT, FACE_RIGHT); flyTo(ob, dest, FACE_RIGHT, 1.5, onArrive); }
       else if (ob.pos.distanceTo(dest) > 0.01 || ob.flight){ flyTo(ob, dest, FACE_RIGHT, 1.0, onArrive); }
       else { turnTo(ob, FACE_RIGHT); if (onArrive) setTimeout(onArrive, 200); }
@@ -52,7 +53,7 @@ function settle(cur, onArrive){
 function goTitle(){
   if (Play.on) stopPlay(); Sound.stopAll();
   show('title'); setBand(1); Music.scene('title');
-  setView(flockView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12, sway:0.1}));
+  setView(flockView({band:1, at:0.64, hw:1.3, hv:0.5, cx:0.1, cy:0.12, sway:0.1}, innerWidth > innerHeight ? 0.4 : 0));
   settle(null); faceMecha(false);
 }
 

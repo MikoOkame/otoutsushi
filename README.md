@@ -99,6 +99,14 @@ MIDI検定の知識（シンセの部品と、Gate Time の決まり）を隠し
 - 変えた値はそのブラウザに残る。「写す」で、変えた鳥の行だけ `hoshi: voice:{wave:'sine', a:…, sc:[…], lfo:{…}}` の形でクリップボードに入る。それを Claude に貼れば、`01_data.js` に入れる。
 - 調整台では全部の鳥を枝に座らせる（ゲームの保存とは別のページなので、本体の進み具合には触らない）。
 
+## とまり木（2026-12-21、N のモデルに差し替え）
+- 枝と葉は N が Maya で作ったモデル `assets/perch/perch.fbx`（絵は `tex_bark_01.jpg`・`tex_leaf_01.jpg`。N の 2048 四方の PNG を 1024 の JPEG にした。どちらも不透明）。
+- ゲームは FBX を直接読まない。`node tools/perch.mjs <three の場所>` で `assets/perch/perch.json`（材質ごとにまとめた面と、席の位置。m）に直し、build がそれを HTML に入れる（`{{raw:}}`）。枝を直したら、これを走らせ直して build する。
+- FBX は UnitScaleFactor 100000（km）で書かれていた。three の FBXLoader が 1e-5 を掛けるので、1000 倍して Maya の cm を m に戻している。次から書き出しの単位を cm にすると、この倍率が変わる（tools/perch.mjs の K）。
+- 席はロケータ `seat_forest`・`seat_mecha`・`seat_flock_01`〜`10`（01〜04 が前の枝、05〜10 がうしろの高い枝）。群れは 01 から順に埋める。前の `perchY`・`backSeatAt` の式はやめた。
+- 森とタイトルの絵（`flockView`）は、座っている鳥の席から広げる。横長のタイトルは、ロゴの場所を空けるために鳥の上を 0.4 広げ、「はじめる」を右下に寄せた。
+- 落ちてくる葉は、今までどおりコードで作った葉。
+
 ## 判定（Claude が仮に決めた数）
 
 | | ぴたり | よし | おしい |

@@ -125,21 +125,17 @@ function taperedTube(points, r0, r1, seg){
   }
   geo.computeVertexNormals(); return geo;
 }
-const barkMat = new THREE.MeshLambertMaterial({map:barkTex});
-branch.add(new THREE.Mesh(taperedTube([new V3(-4.2, -0.22, -0.35), new V3(-2, -0.06, -0.12), new V3(0, -0.035, -0.02), new V3(2, -0.06, -0.08), new V3(3.4, 0.08, -0.3)], 0.085, 0.035, 60), barkMat));
-branch.add(new THREE.Mesh(taperedTube([new V3(1.55, -0.06, -0.08), new V3(2.1, 0.28, -0.25), new V3(2.6, 0.62, -0.5)], 0.03, 0.012, 16), barkMat));
-branch.add(new THREE.Mesh(taperedTube([new V3(-1.65, -0.08, -0.1), new V3(-2.1, 0.22, -0.3), new V3(-2.5, 0.42, -0.55)], 0.03, 0.012, 16), barkMat));
-// うしろの高い枝（群れの二列目が座る）。05_birds.js の backY・backZ と同じ形
-const backBranch = (()=>{ const pts = []; for (let x = -3.6; x <= 3.41; x += 0.6) pts.push(new V3(x, 0.40 - 0.02*x*x, -0.85 - 0.02*x*x)); return pts; })();
-branch.add(new THREE.Mesh(taperedTube(backBranch, 0.05, 0.026, 48), barkMat));
+// 枝と葉は N のモデル（assets/perch/perch.fbx を tools/perch.mjs で直した perch.json、2026-12-21）。絵は tex_bark_01・tex_leaf_01（不透明）
+function buildPerch(){
+  for (const [k, m] of Object.entries(ASSETS.perch.data.mats)){
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(m.nrm, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(m.uv, 2));
+    branch.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({map:PERCH_TEX[k] || null, side:k === 'leaf' ? THREE.DoubleSide : THREE.FrontSide})));
+  }
+}
+// 落ち葉の形（舞い落ちる葉だけに使う。枝の葉は N のモデル）
 const leafGeo = new THREE.SphereGeometry(1, 10, 6); leafGeo.scale(1, 0.12, 0.45); leafGeo.translate(1, 0, 0);
 const leafMats = [0x6f9a55, 0x87ae62, 0x5b8a4c, 0x9cbc6d].map(c=>new THREE.MeshLambertMaterial({color:c}));
-{ const r = mulberry(41), spots = [[2.6, 0.62, -0.5], [2.35, 0.45, -0.38], [-2.5, 0.42, -0.55], [-2.25, 0.3, -0.42], [3.3, 0.08, -0.3], [-3.6, -0.18, -0.32], [2.9, 0.0, -0.22],
-    [3.2, 0.2, -1.05], [-3.3, 0.18, -1.07], [2.7, 0.27, -1.0]];
-  for (const [x, y, z] of spots) for (let i = 0; i < 5; i++){
-    const m = new THREE.Mesh(leafGeo, leafMats[Math.floor(r()*4)]); m.position.set(x, y, z); m.scale.setScalar(0.11 + r()*0.06);
-    m.rotation.set(r()*0.8 - 0.4, r()*Math.PI*2, (r() - 0.3)*1.2); branch.add(m);
-  } }
 
 /* ---- 落ち葉（ゆっくり舞い落ちる。不透明な葉の形。種を決めた乱数） ---- */
 const leaves = (()=>{

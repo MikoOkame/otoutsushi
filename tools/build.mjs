@@ -31,8 +31,9 @@ const vendorPath = p=>path.join(root, 'vendor', p);
 html = html.replace(/\{\{vendor:([^}]+)\}\}/g, (_, p)=>fs.readFileSync(vendorPath(p), 'utf8'));
 const assetPath = p=>path.join(root, 'assets', p);
 html = html.replace(/\{\{embed:([^}]+)\}\}/g, (_, p)=>fs.readFileSync(assetPath(p)).toString('base64'));
+html = html.replace(/\{\{raw:([^}]+)\}\}/g, (_, p)=>fs.readFileSync(assetPath(p), 'utf8').trim());   // JSON をそのまま入れる（とまり木）
 html = html.replace(/\{\{midi:([^}]+)\}\}/g, (_, p)=>JSON.stringify(midiToSong(fs.readFileSync(path.join(root, p)))));
-if(/\{\{(vendor|embed|midi):/.test(html)) throw new Error('置き換え残りがある');
+if(/\{\{(vendor|embed|midi|raw):/.test(html)) throw new Error('置き換え残りがある');
 const out = path.join(root, 'dist', 'otoutsushi.html'); fs.mkdirSync(path.dirname(out), {recursive:true});
 fs.writeFileSync(out, html);
 console.log('dist/otoutsushi.html を作った（' + (html.length/1024).toFixed(0) + ' KB）');
