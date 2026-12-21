@@ -23,7 +23,7 @@ function frame(now){
 }
 function setupStage(){
   stage.mecha = makeBird('mecha', true);
-  placeBird(stage.mecha, seatAt(SEAT.mecha.x, SEAT.mecha.z), MECHA_REST);
+  buildPerch(); placeBird(stage.mecha, SEAT.mecha.clone(), MECHA_REST);
 }
 // ロゴは BGM の拍に合わせて、ほんの少しふくらむ
 let logoK = -1;
@@ -31,7 +31,7 @@ function pulseLogo(){
   const b = Music.beat(), k = b < 0 ? 0 : Math.exp(-(b - Math.floor(b))*5)*(Math.floor(b)%4 === 0 ? 1 : 0.55);
   if (Math.abs(k - logoK) > 0.004) { logoK = k; $('logoMain').style.setProperty('--pulse', (1 + 0.022*k).toFixed(4)); }
 }
-window.__ou = {goLook, pickBird, Look, makeReply, BIRDS, SONGS, TEX, makeBird, placeBird, Free, FREE_BIRD, goFree, goFreeShop, freeStart, freeStop, freeDown, freeUp, freeArm, freeTick, freeTrack, freeUse, freeSongs, seatAt, backSeatAt, SEAT, FLOCK_SEATS, FACE_RIGHT, save, Play, Shop, Sound, Music, stage, buildStage, similarity, parsePhrase, groupNotes, goTitle, goForest, goMeet, goShop, goPlay, finishPlay,
+window.__ou = {goLook, pickBird, Look, makeReply, BIRDS, SONGS, TEX, makeBird, placeBird, Free, FREE_BIRD, goFree, goFreeShop, freeStart, freeStop, freeDown, freeUp, freeArm, freeTick, freeTrack, freeUse, freeSongs, SEAT, FLOCK_SEATS, FACE_RIGHT, save, Play, Shop, Sound, Music, stage, buildStage, similarity, parsePhrase, groupNotes, goTitle, goForest, goMeet, goShop, goPlay, finishPlay,
   press, release, setView, view, camera, scoreNow, react, singAt, passer, get screen(){ return screen; }};
 loadAssets().then(()=>{
   measureBird(); setupStage(); resize(); bindUI(); bindLook(); bindPlayInput();

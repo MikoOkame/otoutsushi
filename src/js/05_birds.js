@@ -4,8 +4,11 @@
 let GLTF = null; const TEX = {};
 const b64buf = s=>{ const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
 function birdTex(image){ const t = new THREE.Texture(image); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }
+const PERCH_TEX = {};
 function loadAssets(){
   const jobs = [new Promise((res, rej)=>new GLTFLoader().parse(b64buf(ASSETS.glb), '', g=>{ GLTF = g; res(); }, rej))];
+  for (const key of ['bark', 'leaf'])
+    jobs.push(new Promise((res, rej)=>{ const img = new Image(); img.onload = ()=>{ const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; PERCH_TEX[key] = t; res(); }; img.onerror = rej; img.src = 'data:image/jpeg;base64,' + ASSETS.perch[key]; }));
   for (const key in ASSETS.tex){
     jobs.push(new Promise((res, rej)=>{ const img = new Image(); img.onload = ()=>{ TEX[key] = birdTex(img); res(); }; img.onerror = rej; img.src = 'data:image/jpeg;base64,' + ASSETS.tex[key]; }));
   }
@@ -184,18 +187,13 @@ function updatePasser(dt, allow){
 }
 
 /* ---- 枝の上の席 ---- */
-const SEAT = {forest:new V3(-0.5, 0, 0), mecha:new V3(0.5, 0, 0)};
-// 仲間になった鳥が座る席。前の枝に2つ（メカバードの右と、左の奥）、うしろの高い枝に6つ（前の鳥の間から見える）。
-// 群れに入った順に埋める。選んでいる鳥の席は空けておく（選び直しても、ほかの鳥は動かない）。
-const FLOCK_SEATS = [{x:1.08, z:-0.05}, {x:-1.1, z:-0.07},
-  {x:0.25, back:true}, {x:-0.25, back:true}, {x:0.75, back:true}, {x:-0.75, back:true}, {x:1.25, back:true}, {x:-1.25, back:true}, {x:1.75, back:true}];
+// 席は N のとまり木（assets/perch/perch.fbx、2026-12-21）のロケータ seat_*。原点が足の裏の位置。
+const SEAT_P = ASSETS.perch.data.seats, seatV = n=>new V3(...SEAT_P[n]);
+const SEAT = {forest:seatV('seat_forest'), mecha:seatV('seat_mecha')};
+// 仲間になった鳥が座る席。seat_flock_01 から順に埋める（01〜04 が前の枝、05〜 がうしろの高い枝）。
+// 選んでいる鳥の席は空けておく（選び直しても、ほかの鳥は動かない）。
+const FLOCK_SEATS = Object.keys(SEAT_P).filter(n=>/^seat_flock_/.test(n)).sort().map(n=>{ const p = seatV(n); return {p, x:p.x, back:p.z < -0.5}; });
 const FACE_RIGHT = Math.PI/2, FACE_LEFT = -Math.PI/2, FACE_FRONT = 0;
 // メカバードの向き：相手の鳥と向き合うのは、出会い・工房・鳴き交わしだけ。待っている画面では、ほかの鳥と同じく前（少し内向き）を向く
 const MECHA_REST = -0.3;
 function faceMecha(toBird){ turnTo(stage.mecha, toBird ? FACE_LEFT : MECHA_REST); }
-// 枝の高さ（x に合わせて、枝の芯の少し上）
-function perchY(x){ return -0.035 - 0.0068*x*x + 0.055; }
-const seatAt = (x, z)=>new V3(x, perchY(x), z || 0);
-// うしろの枝（04_scene.js の backBranch と同じ形）。芯の高さと奥行き
-const backY = x=>0.40 - 0.02*x*x, backZ = x=>-0.85 - 0.02*x*x;
-const backSeatAt = x=>new V3(x, backY(x) + 0.035, backZ(x));
