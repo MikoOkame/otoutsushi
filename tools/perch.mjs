@@ -35,5 +35,11 @@ g.traverse(o=>{
     for (const x of geo.attributes.normal.array) M.nrm.push(r(x, 1000));
   } else if (/^seat_/.test(o.name)){ const p = new THREE.Vector3(); o.getWorldPosition(p); out.seats[o.name] = p.toArray().map(x=>r(x*K, 1000)); }
 });
+// ロケータが入っていない FBX（2026-12-23 の版）：席は前の perch.json のものを残す（その時は手で枝の面に合わせ直した。README）
+if (!Object.keys(out.seats).length){
+  const prev = path.join(root, 'assets/perch/perch.json');
+  if (fs.existsSync(prev)) out.seats = JSON.parse(fs.readFileSync(prev, 'utf8')).seats;
+  console.log('！ FBX に seat_* が無い。前の席の位置を残した');
+}
 fs.writeFileSync(path.join(root, 'assets/perch/perch.json'), JSON.stringify(out));
 console.log('assets/perch/perch.json：' + Object.entries(out.mats).map(([k, v])=>k + ' ' + v.pos.length/9 + '面').join('・') + '、席 ' + Object.keys(out.seats).length);
